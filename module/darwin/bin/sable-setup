@@ -126,8 +126,9 @@ raise SystemExit(0 if isinstance(u, dict) and u.get("isSableAdmin") is True else
 }
 # END sable_admin_check
 # DS package install. The read:packages token is a GitHub classic token. On the Onboarding
-# box it is named github-trial-packages-token. Iru pushes it (mdm/iru-trial-packages.sh);
-# this Mac never reads the box, and the token is never committed. Iru writes ~/.bunfig.toml (mode 600);
+# box it is named github-trial-packages-token. trial-tools slot-creds (Iru) is its only writer, and writes it
+# only after that run freshly fetched TRIAL_TYPE=ds (a cached ds must not undo the reset's removal);
+# this Mac never reads the box, and the token is never committed. slot-creds writes ~/.bunfig.toml (mode 600);
 # sync_bunfig_scope (sable-lib.sh) copies the scope to every global bunfig path bun may read
 # (~/.config/.bunfig.toml and $XDG_CONFIG_HOME/.bunfig.toml too), and NPM_TOKEN on a trial Mac is this
 # package token, so ~/.npmrc's ${NPM_TOKEN} never resolves to the slot's repo-only gh token.
@@ -187,7 +188,7 @@ install_sable_cli() {
     return 0
   fi
   if ! bunfig_ready; then
-    echo "warning: ~/.bunfig.toml has no @sable-inc token yet. This run fetches trial-inputs.env. The next Iru check-in of mdm/iru-trial-packages.sh writes the token from github-trial-packages-token when TRIAL_TYPE=ds. Run sable-setup again after that check-in. This repo does not contain the token." >&2
+    echo "warning: ~/.bunfig.toml has no @sable-inc token yet. This run fetches trial-inputs.env. The next trial-tools slot-creds run (Iru, every 15 minutes) writes the token from github-trial-packages-token once it fetches TRIAL_TYPE=ds itself. Run sable-setup again after that run. This repo does not contain the token." >&2
     return 0
   fi
   chmod 600 "$HOME/.bunfig.toml"

@@ -228,8 +228,9 @@ trial's last day**, then a `sable-setup` check. A full erase is the exception an
 4. Run the `sable-setup` check and read back that it passes. The trialer's own apps are signed out. The slot's Chrome, Claude Code, Codex, Cursor, Claude app, ChatGPT, Slack and 1Password sign-ins remain, and on a DS slot so does `~/.config/sable/credentials.json`. GitHub does not: cleanup deletes it, and `sable-setup` signs the slot back in.
    On a DS trial, `sable-doctor` requires `sable --version` and `sable whoami` as that slot's
    own trial account (`trial@sable.ai` on `sable-trial`, `trial1@sable.ai` on `sable-trial1`).
-   The package token is in `~/.bunfig.toml`, written by Iru from `github-trial-packages-token`,
-   not the slot's GitHub login. If whoami fails, setup runs `sable login --device` and writes
+   The package token is in `~/.bunfig.toml` and `~/.config/.bunfig.toml`, not the slot's GitHub login.
+   The cleanup removes it. trial-tools `slot-creds` (Iru, every 15 minutes) writes it back from
+   `github-trial-packages-token`, but only on a run that freshly fetched `TRIAL_TYPE=ds`. If whoami fails, setup runs `sable login --device` and writes
    the URL and code to `/Library/Logs/sable/sable-login-device.txt`. Every other trial type
    must have no `sable` binary, no `~/.config/sable`, and no `@sable-inc` scope in `~/.bunfig.toml`.
 5. Full erase (exception only, with Matthew's OK on this serial): in Iru, open the Mac
