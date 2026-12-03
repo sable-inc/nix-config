@@ -225,11 +225,15 @@ trial's last day**, then a `sable-setup` check. A full erase is the exception an
      Claude app, ChatGPT app, Slack and 1Password sign-ins and clears their chats and history (trial-tools KEEP_LOGIN).
      Chrome sync is off on trial Macs (`mdm/chrome-trial-sync.mobileconfig`), so synced history and bookmarks do not come back
 3. It leaves Wi-Fi networks, system settings, privacy permissions (Screen Recording, Accessibility), config profiles and Homebrew packages as they are
-4. Run the `sable-setup` check and read back that it passes. The trialer's own apps are signed out. The slot's Chrome, Claude Code, Codex, Cursor, Claude app, ChatGPT, Slack and 1Password sign-ins remain, and on a DS slot so does `~/.config/sable/credentials.json`. GitHub does not: cleanup deletes it, and `sable-setup` signs the slot back in.
+4. Run the `sable-setup` check and read back that it passes. On a DS slot the package checks can fail on
+   this first run; they must pass after the second `sable-setup` described below. The trialer's own apps are signed out. The slot's Chrome, Claude Code, Codex, Cursor, Claude app, ChatGPT, Slack and 1Password sign-ins remain, and on a DS slot so does `~/.config/sable/credentials.json`. GitHub does not: cleanup deletes it, and `sable-setup` signs the slot back in.
    On a DS trial, `sable-doctor` requires `sable --version` and `sable whoami` as that slot's
    own trial account (`trial@sable.ai` on `sable-trial`, `trial1@sable.ai` on `sable-trial1`).
-   The package token is in `~/.bunfig.toml`, written by Iru from `github-trial-packages-token`,
-   not the slot's GitHub login. If whoami fails, setup runs `sable login --device` and writes
+   The package token is in `~/.bunfig.toml` and `~/.config/.bunfig.toml`, not the slot's GitHub login.
+   The cleanup removes it. trial-tools `slot-creds` (Iru, every 15 minutes) writes it back from
+   `github-trial-packages-token`, but only on a run that freshly fetched `TRIAL_TYPE=ds`. Until that run, the
+   DS package checks in `sable-doctor` fail, which is expected. After slot-creds has run on the new list, run `sable-setup` again (it
+   installs the CLI and copies the scope to every bunfig path), then read the checks back. If whoami fails, setup runs `sable login --device` and writes
    the URL and code to `/Library/Logs/sable/sable-login-device.txt`. Every other trial type
    must have no `sable` binary, no `~/.config/sable`, and no `@sable-inc` scope in `~/.bunfig.toml`.
 5. Full erase (exception only, with Matthew's OK on this serial): in Iru, open the Mac

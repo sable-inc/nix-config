@@ -85,10 +85,12 @@ registry from `~/.bunfig.toml` (mode `600`), which it prefers over `~/.npmrc`:
 ```
 
 The token is a GitHub classic token with only `read:packages`. On the Onboarding box it is
-named `github-trial-packages-token`. Iru writes `~/.bunfig.toml` from `mdm/iru-trial-packages.sh`;
-the Mac never reads the box, and the token is never committed. The slot's `gh auth token` is not used.
-Bun reads `$XDG_CONFIG_HOME/.bunfig.toml` instead of `~/.bunfig.toml` when `XDG_CONFIG_HOME` is set, so Iru writes
-both `~/.bunfig.toml` and `~/.config/.bunfig.toml`, and `sable-setup` copies the scope to every path bun may read.
+named `github-trial-packages-token`. trial-tools `slot-creds` (Iru, every 15 minutes) is the only writer.
+It writes the token only on a run that fetched `trial-inputs.env` itself and read `TRIAL_TYPE=ds`, so a cached
+`ds` left from an earlier trial never brings it back after the light cleanup removes it. Nothing in this repo
+holds the token; `sable-setup` only copies a scope that is already there. The Mac never reads the box, and the token is never committed. The slot's `gh auth token` is not used.
+Bun reads `$XDG_CONFIG_HOME/.bunfig.toml` instead of `~/.bunfig.toml` when `XDG_CONFIG_HOME` is set, so slot-creds
+writes both `~/.bunfig.toml` and `~/.config/.bunfig.toml`, and `sable-setup` copies the scope to every path bun may read.
 On a trial Mac `NPM_TOKEN` (which `~/.npmrc` refers to) is that package token when the slot has one, never the
 slot's repo-only `gh auth token`: otherwise `sable update` gets 403 on `@sable-inc/apps` (trial1, Nov 23 2026).
 
@@ -131,7 +133,8 @@ If any value still looks like `<...>`, `agt_...`, `agt_XXXX` or `TODO`, `sable-s
 That is what broke the Oct 25 trial. Keep these per-trial files in `sable-inc/trial-inputs`,
 never in this public repository, and delete the slot's folder at reset. If the repo can't be
 reached, files copied by hand to `~/trial-inputs.env` (and `~/trial-prompt-template.md` for an
-agent) still work.
+agent) still work for the trial inputs. They don't bring the DS package token: slot-creds writes it
+only after its own fetch of the list succeeds.
 
 ## B only: reset first
 
@@ -169,8 +172,9 @@ with that privacy permission. Terminal.app has it; Ghostty and Orca don't by def
    ```
 7. In Terminal.app, run `sable-setup`, for every role. It signs in to GitHub as the slot's
    account and downloads this slot's list from `sable-inc/trial-inputs`. Then:
-   - **DS:** the first run fetches this slot's list. The next Iru check-in then writes
-     `~/.bunfig.toml` from `github-trial-packages-token`, and a second `sable-setup` installs
+   - **DS:** the first run fetches this slot's list. The next run of trial-tools `slot-creds`
+     (Iru, every 15 minutes) then writes `~/.bunfig.toml` from `github-trial-packages-token`
+     after it fetches `TRIAL_TYPE=ds` itself, and a second `sable-setup` installs
      `@sable-inc/toolbelt@^0.80.0`, `@sable-inc/e2e` and `@sable-inc/wiki`
      with bun and runs `sable login --device`
      once as this slot's trial account when `sable whoami` is not that email. It does not clone

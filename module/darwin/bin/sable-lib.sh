@@ -25,11 +25,11 @@ own_install() {
 
 # ---- @sable-inc package token (Nov 23 2026: trial1 `sable update` got 403 on @sable-inc/apps) ----
 # Bun reads ONE global bunfig: $XDG_CONFIG_HOME/.bunfig.toml when XDG_CONFIG_HOME is set, else ~/.bunfig.toml.
-# Iru writes the read:packages scope to ~/.bunfig.toml; a shell with XDG_CONFIG_HOME set never saw it, fell back to
+# trial-tools slot-creds (Iru) writes the read:packages scope to ~/.bunfig.toml; a shell with XDG_CONFIG_HOME set never saw it, fell back to
 # ~/.npmrc (${NPM_TOKEN} = the slot's repo-only gh token) and got 403. So the scope goes to every path bun may read,
 # and on trial Macs NPM_TOKEN is the package token, never the slot's gh token. Nothing here prints a token except
 # sable_pkg_token / sable_npm_token, whose stdout is only ever captured by $(...).
-bunfig_paths() { # every global bunfig path bun may read, one per line; ~/.bunfig.toml (Iru's copy) first
+bunfig_paths() { # every global bunfig path bun may read, one per line; ~/.bunfig.toml (slot-creds' copy) first
   printf '%s\n' "$HOME/.bunfig.toml" "$HOME/.config/.bunfig.toml"
   if [ -n "${XDG_CONFIG_HOME:-}" ] && [ "${XDG_CONFIG_HOME%/}" != "$HOME/.config" ]; then
     printf '%s\n' "${XDG_CONFIG_HOME%/}/.bunfig.toml"

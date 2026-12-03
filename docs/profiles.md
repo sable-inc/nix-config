@@ -43,8 +43,9 @@ installer fails with "Operation not permitted".
 `sable-setup` finishes a trial or new-hire Mac after the install: GitHub sign-in, and on an
 employee Mac the sable CLI (Sable org) and SableBrowse from that Mac's `gh auth token`. A
 DS trial (`TRIAL_TYPE=ds`) installs `@sable-inc/toolbelt@^0.80.0`, `@sable-inc/e2e` and
-`@sable-inc/wiki` with bun. The `read:packages` token arrives from Iru in `~/.bunfig.toml`
-(mode `600`, `[install.scopes]`, `@sable-inc`), not from the slot's GitHub login, and setup
+`@sable-inc/wiki` with bun. The `read:packages` token arrives in `~/.bunfig.toml`
+(mode `600`, `[install.scopes]`, `@sable-inc`) from trial-tools `slot-creds` through Iru, only on a run
+that freshly fetched `TRIAL_TYPE=ds`. It does not come from the slot's GitHub login, and setup
 does not clone toolbelt. Sign-in is `sable login --device` as that slot's own trial account.
 Engineering and every other trial type, including idle and unknown, get no sable CLI; setup
 signs it out, deletes `~/.config/sable`, and removes only the `@sable-inc` entry from

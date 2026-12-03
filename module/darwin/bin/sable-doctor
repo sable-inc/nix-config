@@ -275,7 +275,7 @@ slot_email() { # sable-trial -> trial@sable.ai, sable-trial1 -> trial1@sable.ai
 if [ "$profile" = trial ] && [ "$trial_type" = ds ]; then
   echo "== sable CLI (DS)"
   if sable --version >/dev/null 2>&1; then ok "sable --version"
-  else bad "sable --version" "after sable-setup fetches trial-inputs.env, the next Iru check-in writes ~/.bunfig.toml when TRIAL_TYPE=ds. Run sable-setup again after that check-in. It does not clone toolbelt."; fi
+  else bad "sable --version" "the next trial-tools slot-creds run (Iru, every 15 minutes) writes ~/.bunfig.toml once it fetches TRIAL_TYPE=ds. Run sable-setup again after that run. It does not clone toolbelt."; fi
   slot_mail=$(slot_email || true)
   whoami_out=$(mktemp)
   if [ -z "$slot_mail" ]; then
@@ -310,7 +310,7 @@ check "gh auth status" "gh auth login --web" gh auth status
 if [ "$profile" = trial ] && [ "$trial_type" = ds ]; then
   # A DS slot reads @sable-inc packages with the Iru read:packages token, not its repo-only gh token.
   pkg_paths_ok() { local f; while IFS= read -r f; do [ -f "$f" ] && sable_bunfig_py get "$f" >/dev/null || return 1; done < <(bunfig_paths); }
-  check "@sable-inc scope at every bunfig path bun reads (value not shown)" "run sable-setup (copies the Iru scope to ~/.config/.bunfig.toml and \$XDG_CONFIG_HOME)" pkg_paths_ok
+  check "@sable-inc scope at every bunfig path bun reads (value not shown)" "run sable-setup (copies the slot-creds scope to ~/.config/.bunfig.toml and \$XDG_CONFIG_HOME)" pkg_paths_ok
   npm_is_pkg() { local t; t=$(sable_pkg_token) || return 1; [ "${NPM_TOKEN:-}" = "$t" ]; }
   check "NPM_TOKEN is the package token (value not shown)" "open a new terminal; the trial profile exports it from the @sable-inc bunfig scope" npm_is_pkg
 else

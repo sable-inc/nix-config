@@ -67,7 +67,7 @@ darwin-rebuild --list-generations
 brew --version
 ```
 
-On a trial Mac the sable CLI is installed only when `TRIAL_TYPE=ds`. bun reads `~/.bunfig.toml` (written by Iru, never committed) and the slot signs in once with `sable login --device` as its own trial account. Engineering and every other trial type, including an idle slot, do not get it; `sable-setup` removes the binary, `~/.config/sable`, and only the `@sable-inc` entry in `~/.bunfig.toml` if they are already there. See `docs/claude-setup-v1.md`.
+On a trial Mac the sable CLI is installed only when `TRIAL_TYPE=ds`. bun reads `~/.bunfig.toml` (written by trial-tools `slot-creds` through Iru, only on a freshly fetched `TRIAL_TYPE=ds`; never committed) and the slot signs in once with `sable login --device` as its own trial account. Engineering and every other trial type, including an idle slot, do not get it; `sable-setup` removes the binary, `~/.config/sable`, and only the `@sable-inc` entry in `~/.bunfig.toml` if they are already there. See `docs/claude-setup-v1.md`.
 
 ## NixOS Installation
 
