@@ -51,7 +51,8 @@ sable-ai/trial-tools, one Iru item per slot, every 15 minutes) is its only write
 only on a run that fetched `trial-inputs.env` itself and read `TRIAL_TYPE=ds` from it. The light cleanup
 removes the token at the end of each trial, and a cached `ds` from an earlier trial never writes it back.
 The old "Sable: trial packages" script (`mdm/iru-trial-packages.sh`) is gone: it trusted the cached
-`~/trial-inputs.env`, so it could write the token back after a cleanup. Don't recreate it.
+`~/trial-inputs.env`, so it could write the token back after a cleanup. Don't recreate it. If a
+"Sable: trial packages" item ever turns up in the Iru library, unassign and delete it.
 
 `iru-bootstrap.sh` downloads `target/aarch64-darwin/bootstrap` from `main`. To test a branch,
 set `ref` in the pasted script to it, and set it back to `main` afterwards.
