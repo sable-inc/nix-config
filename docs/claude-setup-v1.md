@@ -133,7 +133,8 @@ If any value still looks like `<...>`, `agt_...`, `agt_XXXX` or `TODO`, `sable-s
 That is what broke the Oct 25 trial. Keep these per-trial files in `sable-inc/trial-inputs`,
 never in this public repository, and delete the slot's folder at reset. If the repo can't be
 reached, files copied by hand to `~/trial-inputs.env` (and `~/trial-prompt-template.md` for an
-agent) still work.
+agent) still work for the trial inputs. They don't bring the DS package token: slot-creds writes it
+only after its own fetch of the list succeeds.
 
 ## B only: reset first
 

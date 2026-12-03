@@ -413,8 +413,9 @@ grep -q "sable-npm-token 2>/dev/null" module/darwin/profile.nix
 ! grep -q "export NPM_TOKEN=\"\$(gh auth token" module/darwin/profile.nix
 '
 need "no Iru item here writes the @sable-inc package token: trial-tools slot-creds is the only writer (fresh TRIAL_TYPE=ds only)" sh -c '
-[ ! -e mdm/iru-trial-packages.sh ] &&
-! grep -rqE "npm\.pkg\.github\.com|github-trial-packages-token|install\.scopes|bunfig" mdm/ &&
+[ ! -e mdm/iru-trial-packages.sh ] || exit 1
+rc=0; grep -rqE "npm\.pkg\.github\.com|github-trial-packages-token|install\.scopes|bunfig" mdm/ || rc=$?
+[ "$rc" = 1 ] || { echo "mdm/ names the package token, or grep could not read it (exit $rc)"; exit 1; }
 grep -q "slot-creds" docs/iru.md && grep -q "only writer" docs/iru.md && grep -q "Don.t recreate it" docs/iru.md
 '
 need "Chrome sync is off for trial only; the shared SableBrowse profile does not set SyncDisabled" py '

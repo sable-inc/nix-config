@@ -231,7 +231,8 @@ trial's last day**, then a `sable-setup` check. A full erase is the exception an
    The package token is in `~/.bunfig.toml` and `~/.config/.bunfig.toml`, not the slot's GitHub login.
    The cleanup removes it. trial-tools `slot-creds` (Iru, every 15 minutes) writes it back from
    `github-trial-packages-token`, but only on a run that freshly fetched `TRIAL_TYPE=ds`. Until that run, the
-   DS package checks in `sable-doctor` fail, so read them back after slot-creds has run on the new list. If whoami fails, setup runs `sable login --device` and writes
+   DS package checks in `sable-doctor` fail. After slot-creds has run on the new list, run `sable-setup` again (it
+   installs the CLI and copies the scope to every bunfig path), then read the checks back. If whoami fails, setup runs `sable login --device` and writes
    the URL and code to `/Library/Logs/sable/sable-login-device.txt`. Every other trial type
    must have no `sable` binary, no `~/.config/sable`, and no `@sable-inc` scope in `~/.bunfig.toml`.
 5. Full erase (exception only, with Matthew's OK on this serial): in Iru, open the Mac
