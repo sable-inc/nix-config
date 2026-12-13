@@ -127,7 +127,9 @@ through the 1Password app's CLI integration, as the slot's own 1Password account
 login Keychain (replacing a key left from an earlier trial). Nobody pastes anything. Only when `op` can't
 read the document (not installed, 1Password locked, CLI integration off, document missing) does it fall back to
 asking for each key at a hidden prompt. Keys never go in a file, on a command line or in shell history; new shells
-export them as `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`. `API_KEYS="no"` skips keys for a trial. New-hire Macs
+export them as `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`. A key that could not be checked against this
+trial's document is always asked for again, so a reused Mac never keeps the last trialer's key. `API_KEYS="no"`
+skips keys for a trial and removes any left in the Keychain. Idle slots (no `TRIAL_GITHUB_USER`) get no keys. New-hire Macs
 have no list, so they get keys only if someone adds them by hand.
 
 With `AGENT_PATH`, `sable-setup` also downloads the approved trial prompt template

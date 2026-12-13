@@ -407,8 +407,23 @@ keychain_put() { # keychain_put <service> <value>: store under account sable; th
   # security -i reads commands from stdin; api_key_value allowed only [A-Za-z0-9_-], so nothing needs quoting.
   printf 'add-generic-password -U -a sable -s %s -w %s\n' "$1" "$2" | security -i >/dev/null 2>&1
 }
+api_keys_remove() { # delete every sable ANTHROPIC_API_KEY / OPENAI_API_KEY Keychain entry; fails if one stays
+  local key n rc=0
+  for key in ANTHROPIC_API_KEY OPENAI_API_KEY; do
+    n=0
+    while security find-generic-password -a sable -s "$key" >/dev/null 2>&1 && [ $n -lt 5 ]; do
+      security delete-generic-password -a sable -s "$key" >/dev/null 2>&1 || true; n=$((n+1))
+    done
+    if security find-generic-password -a sable -s "$key" >/dev/null 2>&1; then
+      echo "warning: could not remove $key from the login Keychain" >&2; rc=1
+    else echo "$key: not stored"; fi
+  done
+  return $rc
+}
 op_api_keys() { # op_api_keys <slot>: copy both keys from the slot vault into the Keychain. 0 only when both match.
+  # Adds each key it stored or confirmed to $op_verified (space-separated).
   local vault="Trial – $1" doc key value stored rc=0
+  op_verified=${op_verified:-}
   local account="${SABLE_OP_ACCOUNT:-sable-team.1password.com}"
   if ! have op; then
     echo "warning: the 1Password CLI (op) is not installed; darwin-rebuild adds the 1password-cli cask" >&2; return 1
@@ -423,10 +438,10 @@ op_api_keys() { # op_api_keys <slot>: copy both keys from the slot vault into th
       echo "warning: \"Trial API keys\" has no usable $key line" >&2; rc=1; continue
     fi
     stored=$(security find-generic-password -a sable -s "$key" -w 2>/dev/null || true)
-    if [ "$stored" = "$value" ]; then echo "$key: already stored (matches 1Password)"; continue; fi
+    if [ "$stored" = "$value" ]; then echo "$key: already stored (matches 1Password)"; op_verified="$op_verified $key"; continue; fi
     keychain_put "$key" "$value" || true
     stored=$(security find-generic-password -a sable -s "$key" -w 2>/dev/null || true)
-    if [ "$stored" = "$value" ]; then echo "$key: stored from 1Password"
+    if [ "$stored" = "$value" ]; then echo "$key: stored from 1Password"; op_verified="$op_verified $key"
     else echo "warning: $key could not be saved in the login Keychain" >&2; rc=1; fi
   done
   doc="" value="" stored=""
@@ -788,20 +803,24 @@ fi
 
 if api_keys_wanted "$profile" "$api_keys"; then
   say "API keys (stored in the login Keychain, never shown)"
-  op_ok=0
+  op_verified=""
   if [ "$profile" = trial ]; then
-    if op_api_keys "$slot"; then op_ok=1
-    else you "Couldn't read the keys from 1Password; falling back to the hidden prompt."; fi
+    op_api_keys "$slot" || you "Couldn't copy every key from 1Password; asking for the rest at the hidden prompt."
   fi
-  if [ "$op_ok" = 0 ]; then
-    for key in ANTHROPIC_API_KEY OPENAI_API_KEY; do
-      if security find-generic-password -a sable -s "$key" >/dev/null 2>&1; then
-        echo "$key: already stored (not checked against 1Password; it may be from an earlier trial)"; continue
-      fi
-      you "Paste the $key at the hidden prompt below (nothing shows as you type), twice."
-      security add-generic-password -U -a sable -s "$key" -w
-    done
-  fi
+  for key in ANTHROPIC_API_KEY OPENAI_API_KEY; do
+    case " $op_verified " in *" $key "*) continue ;; esac
+    # A trial Mac is reused: an entry not just checked against this trial's 1Password document may be the last
+    # trialer's, so a trial always replaces it. Other profiles keep what is already stored.
+    if [ "$profile" != trial ] && security find-generic-password -a sable -s "$key" >/dev/null 2>&1; then
+      echo "$key: already stored"; continue
+    fi
+    you "Paste this trial's $key from 1Password (Trial – ${slot:-<slot>} > Trial API keys) at the hidden prompt below (nothing shows as you type), twice."
+    security add-generic-password -U -a sable -s "$key" -w
+  done
+elif [ "$profile" = trial ]; then
+  # API_KEYS=no: new shells export whatever is in the Keychain, so remove a key left from an earlier trial.
+  say "API keys (none for this trial)"
+  api_keys_remove
 fi
 
 if [ "$vercel" = yes ]; then

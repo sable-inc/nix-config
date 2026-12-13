@@ -56,6 +56,13 @@ printf 'OPENAI_API_KEY=sk-bad key -w x;rm\nANTHROPIC_API_KEY=short\n' >"$T/doc.e
 t eval '! op_api_keys trial2 >/dev/null 2>&1'; t test ! -f "$T/kc/OPENAI_API_KEY"     # odd chars refused
 t eval '! FAKE_OP_FAIL=1 op_api_keys trial2 >/dev/null 2>&1'                           # op locked: fallback
 t eval '! op_api_keys trial3 >/dev/null 2>&1'                                          # other slot vault
-PATH=$(printf '%s' "$PATH" | sed "s|$T/bin:||"); hash -r
-t eval '! op_api_keys trial2 >/dev/null 2>&1'                                          # no op: fallback
+have() { [ "$1" != op ] && command -v "$1" >/dev/null 2>&1; }   # no op (fakes stay on PATH: never the real op)
+op_verified=""; t eval '! op_api_keys trial2 >/dev/null 2>&1'; t test -z "$op_verified" # no op: fallback
+have() { command -v "$1" >/dev/null 2>&1; }
+printf 'OPENAI_API_KEY=%s\n' "$OA" >"$T/doc.env"; rm -f "$T/kc/"*; op_verified=""
+op_api_keys trial2 >/dev/null 2>&1; t test "$op_verified" = " OPENAI_API_KEY"            # only the verified key skips the prompt
+printf 'x' >"$T/kc/OPENAI_API_KEY"; printf 'y' >"$T/kc/ANTHROPIC_API_KEY"
+security() { if [ "$1" = delete-generic-password ]; then rm -f "$T/kc/$5"; else command security "$@"; fi; }
+t api_keys_remove >/dev/null; t test ! -f "$T/kc/OPENAI_API_KEY"; t test ! -f "$T/kc/ANTHROPIC_API_KEY"  # API_KEYS=no
+unset -f security
 exit $fail
