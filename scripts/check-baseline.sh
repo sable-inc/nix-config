@@ -14,6 +14,8 @@ need() { # need <description> <command...>; a failure prints the command's outpu
 py() { python3 -I -c "$@"; }
 
 need "trial API keys: sable-setup copies them from the slot's 1Password vault (offline test, fake op and security)" bash scripts/test-trial-api-keys.sh "$PWD"
+need "build-switch: App Management preflight stops before the build with the exact fix; runbook has the step and the error text (offline test, fake launchctl and sudo)" bash tests/test-build-switch-preflight.sh "$PWD"
+need "App Management PPPC profile: SystemPolicyAppBundles Allow for exactly Terminal and Ghostty, each pinned to its designated requirement; docs name it" bash tests/test-app-management-pppc.sh "$PWD"
 need "computer-use check script: every plutil -extract keypath escapes the dots in the bundle id" py '
 import re
 t = open("mdm/iru-computer-use-check.sh").read()
@@ -573,6 +575,7 @@ if ! command -v shellcheck >/dev/null 2>&1; then
   echo "FAIL  shellcheck: not installed. CI installs it with apt-get; install shellcheck and rerun." >&2
   fail=1
 else
-  need "shellcheck: bin and mdm scripts" shellcheck -s bash module/darwin/bin/sable-lib.sh module/darwin/bin/sable-doctor module/darwin/bin/sable-setup module/darwin/bin/sable-accept-invites mdm/iru-bootstrap.sh mdm/iru-doctor.sh mdm/iru-update.sh mdm/iru-vanta.sh mdm/iru-computer-use-check.sh scripts/check-baseline.sh
+  need "shellcheck: bin and mdm scripts" shellcheck -s bash module/darwin/bin/sable-lib.sh module/darwin/bin/sable-doctor module/darwin/bin/sable-setup module/darwin/bin/sable-accept-invites mdm/iru-bootstrap.sh mdm/iru-doctor.sh mdm/iru-update.sh mdm/iru-vanta.sh mdm/iru-computer-use-check.sh scripts/check-baseline.sh tests/test-build-switch-preflight.sh tests/test-app-management-pppc.sh verify.sh
+  need "shellcheck: build-switch (POSIX sh)" shellcheck -s sh target/aarch64-darwin/build-switch
 fi
 if [ "$fail" = 0 ]; then echo "check-baseline: PASS"; else echo "check-baseline: FAIL"; exit 1; fi

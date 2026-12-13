@@ -11,7 +11,62 @@ TARGET="aarch64-darwin"
 
 FLAKE_DIR=$(realpath "/etc/nix-darwin")
 
+# >>> app-management-preflight (tests/test-build-switch-preflight.sh extracts this block)
+# nix-darwin's activation check touches every app in /Applications/Nix Apps and, in a graphical
+# session, aborts with "error: permission denied when trying to update apps, aborting activation"
+# when the terminal app lacks macOS App Management (TCC SystemPolicyAppBundles). This runs the same
+# check before the long build and prints the fix. Outside a graphical (Aqua) session, such as the
+# Iru bootstrap, it does nothing and nix-darwin's own check decides.
+app_management_preflight() {
+    [ "${SABLE_SKIP_APP_MANAGEMENT_CHECK:-}" = 1 ] && return 0
+    [ "$(launchctl managername 2>/dev/null)" = Aqua ] || return 0
+    apps_dir=${SABLE_NIX_APPS_DIR:-/Applications/Nix Apps}
+    found=0
+    for app in "$apps_dir"/*.app; do
+        [ -d "$app" ] && found=1 && break
+    done
+    [ "$found" = 1 ] || return 0
+    if ! sudo -v; then
+        printf 'error: sudo failed; build-switch needs your administrator password\n' >&2
+        return 1
+    fi
+    for app in "$apps_dir"/*.app; do
+        [ -d "$app" ] || continue
+        if ! probe_err=$(sudo touch "$app/.DS_Store" 2>&1); then
+            case "$probe_err" in
+                *"Operation not permitted"*) ;;
+                *)
+                    # Not the TCC denial nix-darwin trips on (e.g. a full or read-only disk): show the real error.
+                    printf 'error: build-switch preflight could not write to %s:\n%s\n' "$app" "$probe_err" >&2
+                    return 1
+                    ;;
+            esac
+            case "${TERM_PROGRAM:-}" in
+                Apple_Terminal) term=Terminal ;;
+                ghostty) term=Ghostty ;;
+                iTerm.app) term=iTerm ;;
+                vscode) term="Cursor (or VS Code)" ;;
+                *) term="the terminal app you are using (Terminal, Ghostty or iTerm)" ;;
+            esac
+            printf 'error: permission denied when trying to update apps, aborting activation\n' >&2
+            printf '(build-switch preflight: nothing was built or changed; macOS said: %s)\n\n' "$probe_err" >&2
+            printf 'macOS App Management is off for %s, so darwin-rebuild cannot update\n' "$term" >&2
+            printf 'the apps in %s. To fix it:\n' "$apps_dir" >&2
+            printf '  1. System Settings > Privacy & Security > App Management: turn on %s\n' "$term" >&2
+            printf '     (click + to add it if it is not listed)\n' >&2
+            printf '  2. Quit %s completely (Cmd-Q), reopen it, and run again:\n' "$term" >&2
+            printf '     cd /etc/nix-darwin && nix run path:.#build-switch\n' >&2
+            printf 'Full Disk Access is not needed. Runbook: docs/new-mac-runbook.md, "If something goes wrong".\n' >&2
+            return 1
+        fi
+    done
+    return 0
+}
+# <<< app-management-preflight
+
 println "" "running on ${TARGET}"
+
+app_management_preflight || exit 1
 
 println "${YELLOW}" "building..."
 

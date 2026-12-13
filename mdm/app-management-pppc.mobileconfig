@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Iru Custom Profile "Sable: App Management (Terminal, Ghostty)" (docs/iru.md), id d8cb55f1-6d0f-4a03-b5b5-f88979650dfc.
+     Sable Trial and Sable Trial (idle) (added Dec 13, 2026). Pre-grants App Management (SystemPolicyAppBundles) so
+     build-switch can update /Applications/Nix Apps. Ghostty requirement: autopkg Ghostty recipe (team 24VZTF6M5V). -->
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>PayloadDisplayName</key>
+			<string>App Management: Terminal, Ghostty</string>
+			<key>PayloadIdentifier</key>
+			<string>com.sable.app-management.pppc</string>
+			<key>PayloadType</key>
+			<string>com.apple.TCC.configuration-profile-policy</string>
+			<key>PayloadUUID</key>
+			<string>41929BC1-78C3-4501-9CEA-AADF03F0383E</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>Services</key>
+			<dict>
+				<key>SystemPolicyAppBundles</key>
+				<array>
+					<dict>
+						<key>Authorization</key>
+						<string>Allow</string>
+						<key>CodeRequirement</key>
+						<string>identifier "com.apple.Terminal" and anchor apple</string>
+						<key>Comment</key>
+						<string>Terminal: nix-darwin build-switch updates /Applications/Nix Apps</string>
+						<key>Identifier</key>
+						<string>com.apple.Terminal</string>
+						<key>IdentifierType</key>
+						<string>bundleID</string>
+						<key>StaticCode</key>
+						<false/>
+					</dict>
+					<dict>
+						<key>Authorization</key>
+						<string>Allow</string>
+						<key>CodeRequirement</key>
+						<string>identifier "com.mitchellh.ghostty" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = "24VZTF6M5V"</string>
+						<key>Comment</key>
+						<string>Ghostty: nix-darwin build-switch updates /Applications/Nix Apps</string>
+						<key>Identifier</key>
+						<string>com.mitchellh.ghostty</string>
+						<key>IdentifierType</key>
+						<string>bundleID</string>
+						<key>StaticCode</key>
+						<false/>
+					</dict>
+				</array>
+			</dict>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>Pre-grants macOS App Management to Terminal and Ghostty so darwin-rebuild can update apps (nix-config new-mac-runbook Part F step 7).</string>
+	<key>PayloadDisplayName</key>
+	<string>Sable: App Management (Terminal, Ghostty)</string>
+	<key>PayloadIdentifier</key>
+	<string>com.sable.app-management</string>
+	<key>PayloadOrganization</key>
+	<string>Sable</string>
+	<key>PayloadScope</key>
+	<string>System</string>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>C497BE4F-4A90-5A98-9B0C-3C219E88BF10</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>
