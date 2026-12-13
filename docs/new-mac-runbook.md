@@ -179,7 +179,10 @@ The Mac is ready. Hand it over, or put it away until the trial or start date.
 2. Open **1Password** (signed in as the slot's account, e.g. trial1@sable.ai) and unlock it. In
    **Settings > Developer**, check **Integrate with 1Password CLI** is on. `sable-setup` uses it to copy the
    slot's OpenAI and Anthropic keys from **Trial API keys** in the vault **Trial – <slot>** into the Keychain;
-   approve the "allow Terminal" prompt with Touch ID or the slot's 1Password password. Nobody pastes a key
+   approve the "allow Terminal" prompt with Touch ID or the slot's 1Password password. Nobody pastes a key.
+   If setup stops because "Trial API keys" is for another trial (its `TRIAL_ID` differs from `trial-inputs.env`),
+   ask the Onboarding bot to rerun `trial-api-keys/push_doc.py` for this trial, then rerun `sable-setup`. When it
+   says to close the Terminal windows that were open before the run, close them: they keep the old keys
 3. Type `sable-setup` and press Return
 4. Follow what it prints. Lines starting `>>` are things a person does: sign in to GitHub as
    the slot's account in the browser that opens; when asked **"Authenticate Git with your
