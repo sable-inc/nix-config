@@ -407,16 +407,24 @@ keychain_put() { # keychain_put <service> <value>: store under account sable; th
   # security -i reads commands from stdin; api_key_value allowed only [A-Za-z0-9_-], so nothing needs quoting.
   printf 'add-generic-password -U -a sable -s %s -w %s\n' "$1" "$2" | security -i >/dev/null 2>&1
 }
-api_keys_remove() { # delete every sable ANTHROPIC_API_KEY / OPENAI_API_KEY Keychain entry; fails if one stays
-  local key n rc=0
+kc_lookup() { # kc_lookup <service>: 0 stored, 1 confirmed absent (errSecItemNotFound, 44), 2 the lookup failed
+  local rc=0
+  security find-generic-password -a sable -s "$1" >/dev/null 2>&1 || rc=$?
+  case $rc in 0) return 0 ;; 44) return 1 ;; *) return 2 ;; esac
+}
+api_keys_remove() { # delete every sable ANTHROPIC_API_KEY / OPENAI_API_KEY Keychain entry; 0 only when both are confirmed gone
+  local key n st rc=0
   for key in ANTHROPIC_API_KEY OPENAI_API_KEY; do
-    n=0
-    while security find-generic-password -a sable -s "$key" >/dev/null 2>&1 && [ $n -lt 5 ]; do
+    n=0 st=0
+    while kc_lookup "$key" && [ $n -lt 5 ]; do
       security delete-generic-password -a sable -s "$key" >/dev/null 2>&1 || true; n=$((n+1))
     done
-    if security find-generic-password -a sable -s "$key" >/dev/null 2>&1; then
-      echo "warning: could not remove $key from the login Keychain" >&2; rc=1
-    else echo "$key: not stored"; fi
+    kc_lookup "$key" || st=$?
+    case $st in
+      1) echo "$key: not stored" ;;
+      0) echo "warning: could not remove $key from the login Keychain" >&2; rc=1 ;;
+      *) echo "warning: could not read the login Keychain to confirm $key is gone" >&2; rc=1 ;;
+    esac
   done
   return $rc
 }
@@ -516,6 +524,8 @@ if [ "$profile" = trial ]; then
     fi
     gh auth logout --hostname github.com >/dev/null 2>&1 || true
     say "No technical access listed: nothing else to set up (signed GitHub out again)"
+    # An idle slot gets no API keys; new shells export whatever is in the Keychain, so drop any left behind.
+    api_keys_remove || echo "warning: an API key from an earlier trial may still be in the Keychain" >&2
     you "Sign in to Chrome, Slack, Zoom and the other apps with $email (Google sign-in)."
     you "Allow the microphone, camera and screen recording when an app asks."
     exec sable-doctor

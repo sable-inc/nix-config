@@ -65,4 +65,8 @@ printf 'x' >"$T/kc/OPENAI_API_KEY"; printf 'y' >"$T/kc/ANTHROPIC_API_KEY"
 security() { if [ "$1" = delete-generic-password ]; then rm -f "$T/kc/$5"; else command security "$@"; fi; }
 t api_keys_remove >/dev/null; t test ! -f "$T/kc/OPENAI_API_KEY"; t test ! -f "$T/kc/ANTHROPIC_API_KEY"  # API_KEYS=no
 unset -f security
+t eval 'kc_lookup OPENAI_API_KEY; [ $? = 1 ]'                                            # 44: confirmed absent
+security() { return 51; }                                                                # Keychain unreadable
+t eval 'kc_lookup OPENAI_API_KEY; [ $? = 2 ]'; t eval '! api_keys_remove >/dev/null 2>&1'
+unset -f security
 exit $fail

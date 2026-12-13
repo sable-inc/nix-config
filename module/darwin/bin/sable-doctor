@@ -364,10 +364,11 @@ fi
 # Trials get API keys unless API_KEYS=no (Matthew, Dec 11 2026); sable-setup copies them from 1Password.
 # An idle slot (no TRIAL_GITHUB_USER) stops before the key step in sable-setup, so it is not checked.
 if [ "$profile" = trial ] && [ "$technical" = 1 ] && [ "$api_keys" != no ]; then api_keys=yes; fi
-if [ "$profile" = trial ] && [ "$api_keys" = no ]; then
+# API_KEYS=no or an idle slot: no key may be left (only errSecItemNotFound, 44, counts as absent).
+if [ "$profile" = trial ] && { [ "$api_keys" = no ] || [ "$technical" = 0 ]; }; then
   echo "== trial API keys (none for this trial)"
   for key in ANTHROPIC_API_KEY OPENAI_API_KEY; do
-    check "no $key left in the Keychain" "sable-setup (removes it when API_KEYS=no)" sh -c "! security find-generic-password -a sable -s $key >/dev/null 2>&1"
+    check "no $key left in the Keychain" "sable-setup (removes it when there are no keys for this trial)" sh -c "security find-generic-password -a sable -s $key >/dev/null 2>&1; [ \$? -eq 44 ]"
   done
 fi
 if [ "$profile" = trial ] && [ -n "$api_keys$vercel$gcp" ]; then
