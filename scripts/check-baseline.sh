@@ -13,6 +13,7 @@ need() { # need <description> <command...>; a failure prints the command's outpu
 }
 py() { python3 -I -c "$@"; }
 
+need "trial API keys: sable-setup copies them from the slot's 1Password vault (offline test, fake op and security)" bash scripts/test-trial-api-keys.sh "$PWD"
 need "computer-use check script: every plutil -extract keypath escapes the dots in the bundle id" py '
 import re
 t = open("mdm/iru-computer-use-check.sh").read()

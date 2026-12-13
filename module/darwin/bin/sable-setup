@@ -386,6 +386,54 @@ fi
 # <<< unattended-report
 
 
+# >>> trial-api-keys
+# Every trialer gets an OpenAI and an Anthropic key, fresh for each trial (Matthew, Dec 11 2026). trial-tools
+# trial-api-keys/push_doc.py keeps them in the slot's vault "Trial – <slot>" as the 1Password Document
+# "Trial API keys": a .env with one OPENAI_API_KEY=... and one ANTHROPIC_API_KEY=... line. The slot's own
+# 1Password account (signed in in the 1Password app, with Settings > Developer > "Integrate with 1Password CLI"
+# on) can read that vault, so op copies both keys straight into the login Keychain. The hidden prompt is only
+# the fallback. Keys never reach argv, a file, the screen or shell history.
+api_keys_wanted() { # api_keys_wanted <profile> <API_KEYS>: trials get keys unless API_KEYS=no; others only on yes
+  [ "$2" = yes ] || { [ "$1" = trial ] && [ "$2" != no ]; }
+}
+api_key_value() { # api_key_value <VAR> < .env: the value of VAR's first line; fails unless it looks like a key
+  local v
+  v=$(sed -n "s/^$1=//p" | head -1 | tr -d '\r') || return 1
+  case "$v" in \"*\") v=${v#\"}; v=${v%\"} ;; esac
+  [ -n "$v" ] && [ "${#v}" -ge 20 ] && [[ "$v" =~ ^[A-Za-z0-9_-]+$ ]] || return 1
+  printf '%s' "$v"
+}
+keychain_put() { # keychain_put <service> <value>: store under account sable; the value goes over stdin, not argv
+  # security -i reads commands from stdin; api_key_value allowed only [A-Za-z0-9_-], so nothing needs quoting.
+  printf 'add-generic-password -U -a sable -s %s -w %s\n' "$1" "$2" | security -i >/dev/null 2>&1
+}
+op_api_keys() { # op_api_keys <slot>: copy both keys from the slot vault into the Keychain. 0 only when both match.
+  local vault="Trial – $1" doc key value stored rc=0
+  local account="${SABLE_OP_ACCOUNT:-sable-team.1password.com}"
+  if ! have op; then
+    echo "warning: the 1Password CLI (op) is not installed; darwin-rebuild adds the 1password-cli cask" >&2; return 1
+  fi
+  you "1Password may ask to allow Terminal to use it: approve with Touch ID or the slot's 1Password password."
+  if ! doc=$(op --account "$account" document get "Trial API keys" --vault "$vault" 2>/dev/null) || [ -z "$doc" ]; then
+    echo "warning: op could not read \"Trial API keys\" in vault \"$vault\". Check 1Password is unlocked and signed in as $(slot_email 2>/dev/null || echo the slot account), and Settings > Developer > Integrate with 1Password CLI is on. If the document is missing, ask the Onboarding bot to run trial-api-keys/push_doc.py for $1." >&2
+    return 1
+  fi
+  for key in ANTHROPIC_API_KEY OPENAI_API_KEY; do
+    if ! value=$(printf '%s\n' "$doc" | api_key_value "$key"); then
+      echo "warning: \"Trial API keys\" has no usable $key line" >&2; rc=1; continue
+    fi
+    stored=$(security find-generic-password -a sable -s "$key" -w 2>/dev/null || true)
+    if [ "$stored" = "$value" ]; then echo "$key: already stored (matches 1Password)"; continue; fi
+    keychain_put "$key" "$value" || true
+    stored=$(security find-generic-password -a sable -s "$key" -w 2>/dev/null || true)
+    if [ "$stored" = "$value" ]; then echo "$key: stored from 1Password"
+    else echo "warning: $key could not be saved in the login Keychain" >&2; rc=1; fi
+  done
+  doc="" value="" stored=""
+  return $rc
+}
+# <<< trial-api-keys
+
 github_login() { # github_login [expected user]
   if gh auth status 2>&1 | grep -q 'read:packages'; then return; fi
   you "Sign in to GitHub${1:+ as $1} in the browser that opens."
@@ -738,13 +786,22 @@ if [ -n "$agent_path" ]; then
   fi
 fi
 
-if [ "$api_keys" = yes ]; then
+if api_keys_wanted "$profile" "$api_keys"; then
   say "API keys (stored in the login Keychain, never shown)"
-  for key in ANTHROPIC_API_KEY OPENAI_API_KEY; do
-    if security find-generic-password -a sable -s "$key" >/dev/null 2>&1; then echo "$key: already stored"; continue; fi
-    you "Paste the $key at the hidden prompt below (nothing shows as you type), twice."
-    security add-generic-password -U -a sable -s "$key" -w
-  done
+  op_ok=0
+  if [ "$profile" = trial ]; then
+    if op_api_keys "$slot"; then op_ok=1
+    else you "Couldn't read the keys from 1Password; falling back to the hidden prompt."; fi
+  fi
+  if [ "$op_ok" = 0 ]; then
+    for key in ANTHROPIC_API_KEY OPENAI_API_KEY; do
+      if security find-generic-password -a sable -s "$key" >/dev/null 2>&1; then
+        echo "$key: already stored (not checked against 1Password; it may be from an earlier trial)"; continue
+      fi
+      you "Paste the $key at the hidden prompt below (nothing shows as you type), twice."
+      security add-generic-password -U -a sable -s "$key" -w
+    done
+  fi
 fi
 
 if [ "$vercel" = yes ]; then

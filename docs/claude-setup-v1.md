@@ -119,11 +119,16 @@ GCP="yes"                              # gcloud signed in as TRIAL_EMAIL
 TRIAL_TYPE="eng"                       # fde for an FDE trial
 ```
 
-Trials get no API keys by default: Claude Code runs on the slot's Claude seat, and the slot
-accounts are in Sable's Anthropic and OpenAI organizations, so a candidate who needs a key makes
-one there. Adding `API_KEYS="yes"` makes `sable-setup` ask for both keys and store them in the
-login Keychain, never in a file or shell history; new shells export them as
-`ANTHROPIC_API_KEY` and `OPENAI_API_KEY`.
+Every trial gets an OpenAI and an Anthropic API key, fresh for each trial (Matthew, Dec 11 2026).
+trial-tools (`trial-api-keys/push_doc.py`) puts them in the slot's vault **Trial – <slot>** as the
+1Password Document **Trial API keys**, a `.env` with `OPENAI_API_KEY=` and `ANTHROPIC_API_KEY=` lines.
+`sable-setup` reads that document with the 1Password CLI (`op document get "Trial API keys" --vault "Trial – <slot>"`)
+through the 1Password app's CLI integration, as the slot's own 1Password account, and stores both keys in the
+login Keychain (replacing a key left from an earlier trial). Nobody pastes anything. Only when `op` can't
+read the document (not installed, 1Password locked, CLI integration off, document missing) does it fall back to
+asking for each key at a hidden prompt. Keys never go in a file, on a command line or in shell history; new shells
+export them as `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`. `API_KEYS="no"` skips keys for a trial. New-hire Macs
+have no list, so they get keys only if someone adds them by hand.
 
 With `AGENT_PATH`, `sable-setup` also downloads the approved trial prompt template
 (`<slot>/trial-prompt-template.md`, or `trial-prompt-template.md` at the top of the repo) and

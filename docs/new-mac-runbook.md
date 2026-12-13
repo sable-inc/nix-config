@@ -176,13 +176,18 @@ The Mac is ready. Hand it over, or put it away until the trial or start date.
 
 1. Log in as `sable`. Open **Terminal** (Spotlight: Cmd-Space, type Terminal, Return). It must
    be the app called Terminal, not Ghostty or Orca
-2. Type `sable-setup` and press Return
-3. Follow what it prints. Lines starting `>>` are things a person does: sign in to GitHub as
+2. Open **1Password** (signed in as the slot's account, e.g. trial1@sable.ai) and unlock it. In
+   **Settings > Developer**, check **Integrate with 1Password CLI** is on. `sable-setup` uses it to copy the
+   slot's OpenAI and Anthropic keys from **Trial API keys** in the vault **Trial – <slot>** into the Keychain;
+   approve the "allow Terminal" prompt with Touch ID or the slot's 1Password password. Nobody pastes a key
+3. Type `sable-setup` and press Return
+4. Follow what it prints. Lines starting `>>` are things a person does: sign in to GitHub as
    the slot's account in the browser that opens; when asked **"Authenticate Git with your
    GitHub credentials?"** answer **No**; sign in to Sable with the slot's Google account; click
    **Add to Chrome** for SableBrowse. Nobody accepts GitHub invites by hand: setup, and each
    Iru check-in, accepts pending invites whose owner is `sable-inc` and leaves other owners pending
-4. It ends with a PASS/FAIL list. All PASS: done
+5. It ends with a PASS/FAIL list. All PASS: done. It shows `OPENAI_API_KEY in the Keychain` and
+   `ANTHROPIC_API_KEY in the Keychain` (values are never shown)
 
 **New hire** (Sable's own accounts are ready: Google, Slack, GitHub in sable-inc, 1Password
 invite):

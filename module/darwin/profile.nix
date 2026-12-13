@@ -100,6 +100,8 @@ in
       homebrew.casks = [
         "figma"
         "canva"
+        # sable-setup reads the slot's "Trial API keys" with op via the 1Password app's CLI integration.
+        "1password-cli"
       ];
       # sable-setup stores trial API keys in the login Keychain; new shells export them.
       home-manager.users.${user}.programs.zsh.initContent = ''

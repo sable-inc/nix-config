@@ -361,12 +361,16 @@ if [ -n "$trial_dir" ]; then
   else bad "TRIAL_PROMPT.md" "sable-setup"; fi
 fi
 
+# Trials get API keys unless API_KEYS=no (Matthew, Dec 11 2026); sable-setup copies them from 1Password.
+if [ "$profile" = trial ] && [ "$api_keys" != no ]; then api_keys=yes; fi
 if [ "$profile" = trial ] && [ -n "$api_keys$vercel$gcp" ]; then
   echo "== trial access"
   if [ "$api_keys" = yes ]; then
     for key in ANTHROPIC_API_KEY OPENAI_API_KEY; do
-      check "$key in the Keychain (value not shown)" "sable-setup" security find-generic-password -a sable -s "$key"
+      check "$key in the Keychain (value not shown)" "sable-setup (copies it from the slot's 1Password vault)" security find-generic-password -a sable -s "$key"
     done
+    if have op; then ok "1Password CLI (op) installed"
+    else note "1Password CLI (op) is not installed, so sable-setup falls back to pasting keys (darwin-rebuild adds the 1password-cli cask)"; fi
   fi
   if [ "$vercel" = yes ]; then
     check "vercel CLI" "npm install -g vercel" have vercel
