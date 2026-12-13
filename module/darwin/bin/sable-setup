@@ -276,6 +276,9 @@ for arg in "$@"; do
   esac
 done
 if [ ! -t 0 ]; then unattended=1; fi
+# A trial Mac is reused: this shell may have exported the last trial's keys from the Keychain (profile.nix).
+# Nothing in this run (installers, sign-in checks, sable-doctor) may see them; new shells load this trial's.
+if [ "$profile" = trial ]; then unset OPENAI_API_KEY ANTHROPIC_API_KEY; fi
 # <<< unattended-args
 
 # Claude Code and Codex are user-owned native installs in ~/.local/bin that update themselves
@@ -514,7 +517,8 @@ if [ "$profile" = trial ]; then
   fi
   [ "$(input TRIAL_SLOT)" = "$slot" ] || die "this Mac is $host, but $inputs is for sable-$(input TRIAL_SLOT)"
   if [ -z "$github_user" ]; then
-    if [ -n "$repos$agent_path$api_keys$vercel$gcp" ]; then die "TRIAL_GITHUB_USER is empty but other access is listed"; fi
+    api_access=$api_keys; [ "$api_access" != no ] || api_access=""   # API_KEYS=no is not access
+    if [ -n "$repos$agent_path$api_access$vercel$gcp" ]; then die "TRIAL_GITHUB_USER is empty but other access is listed"; fi
     # Idle means no GitHub user. The CLI is still DS-only; any other type loses it.
     if [ "$trial_type" = ds ]; then
       install_sable_cli
@@ -813,6 +817,7 @@ fi
 
 if api_keys_wanted "$profile" "$api_keys"; then
   say "API keys (stored in the login Keychain, never shown)"
+  you "Open a new Terminal window after setup: windows already open keep the keys they started with."
   op_verified=""
   if [ "$profile" = trial ]; then
     op_api_keys "$slot" || you "Couldn't copy every key from 1Password; asking for the rest at the hidden prompt."

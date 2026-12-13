@@ -69,4 +69,11 @@ t eval 'kc_lookup OPENAI_API_KEY; [ $? = 1 ]'                                   
 security() { return 51; }                                                                # Keychain unreadable
 t eval 'kc_lookup OPENAI_API_KEY; [ $? = 2 ]'; t eval '! api_keys_remove >/dev/null 2>&1'
 unset -f security
+# Static guards in sable-setup: an idle slot with API_KEYS=no is still idle (and drops old keys), and a trial run
+# never carries the last trial's exported keys.
+S="$repo/module/darwin/bin/sable-setup"
+t grep -qF 'api_access=$api_keys; [ "$api_access" != no ] || api_access=""' "$S"
+t grep -qF 'if [ -n "$repos$agent_path$api_access$vercel$gcp" ]' "$S"
+t grep -qF 'if [ "$profile" = trial ]; then unset OPENAI_API_KEY ANTHROPIC_API_KEY; fi' "$S"
+t eval 'awk "/No technical access listed/{f=1} f&&/api_keys_remove/{print; exit}" "$S" | grep -q api_keys_remove'
 exit $fail
