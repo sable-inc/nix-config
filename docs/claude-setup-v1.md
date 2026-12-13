@@ -130,7 +130,7 @@ and says which trial each one names, so a document left from another trial is ne
 account `sable-team.1password.com` (approved by Matthew Andrews), through the 1Password app's CLI integration as
 the slot's own 1Password account, and stores both keys in the login Keychain with `/usr/bin/security` (replacing a
 key left from an earlier trial). Nobody pastes anything. A trial run first deletes both keys and confirms they are
-gone, before GitHub sign-in or any other step that can stop, so an interrupted run never leaves the last
+gone, before the hostname check or any other step that can stop, so an interrupted run never leaves the last
 trialer's keys; the key step then deletes any key not just checked against this trial's document before it
 stops or prompts. Without a usable `TRIAL_ID` in `trial-inputs.env` it stops there, even if `op` is missing. Only
 when `op` can't read the document (not installed, 1Password locked, CLI integration off, document missing) does it

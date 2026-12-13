@@ -181,8 +181,8 @@ t "idle slot with API_KEYS=no is still idle" grep -qF 'api_access=$api_keys; [ "
 t "idle check ignores API_KEYS=no" grep -qF 'if [ -n "$repos$agent_path$api_access$vercel$gcp" ]' "$S"
 t "trial run unsets inherited keys" grep -qF 'if [ "$profile" = trial ]; then unset OPENAI_API_KEY ANTHROPIC_API_KEY; fi' "$S"
 rm_line=$(grep -nF 'api_keys_remove || die "an API key from an earlier trial' "$S" | head -1 | cut -d: -f1)
-gh_line=$(grep -nF 'github_login "the $slot GitHub account"' "$S" | head -1 | cut -d: -f1)
-t "trial run removes earlier keys before GitHub sign-in (any later stop leaves none)" eval '[ -n "$rm_line" ] && [ -n "$gh_line" ] && [ "$rm_line" -lt "$gh_line" ]'
+host_line=$(grep -nF 'host=$(scutil --get LocalHostName)' "$S" | head -1 | cut -d: -f1)
+t "trial run removes earlier keys before the hostname check (any later stop leaves none)" eval '[ -n "$rm_line" ] && [ -n "$host_line" ] && [ "$rm_line" -lt "$host_line" ]'
 t "idle slot removes leftover keys" eval 'awk "/No technical access listed/{f=1} f&&/api_keys_remove/{print; exit}" "$S" | grep -q api_keys_remove'
 echo "$n checks, $([ $fail = 0 ] && echo all ok || echo FAILED)"
 exit $fail

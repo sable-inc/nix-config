@@ -525,14 +525,14 @@ fetch() { # fetch <path in the inputs repo> <local file>: true if downloaded
 
 email="" github_user="" repos="" agent_path="" agent_id="" api_keys="" vercel="" gcp="" trial_type="" kind=""
 if [ "$profile" = trial ]; then
-  # The Onboarding bot writes each slot's list to a private repo; this Mac's name gives the slot.
-  inputs_repo="sable-inc/trial-inputs"
-  host=$(scutil --get LocalHostName)
-  case "$host" in sable-trial*) slot="${host#sable-}" ;; *) die "this Mac is $host; a trial Mac is named sable-trial<n>" ;; esac
   # A trial Mac is reused: remove the last trial's API keys before any step that can stop setup. The key step
   # below copies this trial's.
   say "API keys from an earlier trial"
   api_keys_remove || die "an API key from an earlier trial could not be removed from the login Keychain. Open Keychain Access, delete the ANTHROPIC_API_KEY and OPENAI_API_KEY entries (account sable), then rerun sable-setup."
+  # The Onboarding bot writes each slot's list to a private repo; this Mac's name gives the slot.
+  inputs_repo="sable-inc/trial-inputs"
+  host=$(scutil --get LocalHostName)
+  case "$host" in sable-trial*) slot="${host#sable-}" ;; *) die "this Mac is $host; a trial Mac is named sable-trial<n>" ;; esac
   say "GitHub (the $slot GitHub account)"
   github_login "the $slot GitHub account" || echo "GitHub sign-in failed; trying the list already on this Mac"
   # Outside collaborators: accept every pending sable-inc repository invite. No other owner.
