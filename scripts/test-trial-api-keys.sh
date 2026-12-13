@@ -155,6 +155,9 @@ old_keys; printf 'TRIAL_ID=%s\nOPENAI_API_KEY=%s\n' "$ID" "$OA" >"$T/doc.env"
 out=$(step "$ID" 2>&1); printf '%s\n' "$out" >>"$all_out"
 t "step: missing line: earlier Anthropic key removed before the prompt" eval '[ ! -f "$T/kc/ANTHROPIC_API_KEY" ] && [ "$(kc OPENAI_API_KEY)" = "$OA" ]'
 old_keys
+out=$(FAKE_OP_FAIL=1 step "" 2>&1); rc=$?; printf '%s\n' "$out" >>"$all_out"
+t "step: no TRIAL_ID and op can't read: stops, no prompt, no earlier key left" eval '[ "$rc" = 9 ] && gone && ! printf "%s" "$out" | grep -q "hidden prompt below"'
+old_keys
 out=$(FAKE_OP_FAIL=1 FAKE_SEC_NODELETE=1 step "$ID" 2>&1); rc=$?; printf '%s\n' "$out" >>"$all_out"
 t "step: an earlier key that can't be removed stops before any prompt" eval '[ "$rc" = 9 ] && ! printf "%s" "$out" | grep -q "hidden prompt below"'
 old_keys
@@ -174,6 +177,9 @@ t "only the one 1Password account host, no override" eval 'grep -qxF "op_account
 t "idle slot with API_KEYS=no is still idle" grep -qF 'api_access=$api_keys; [ "$api_access" != no ] || api_access=""' "$S"
 t "idle check ignores API_KEYS=no" grep -qF 'if [ -n "$repos$agent_path$api_access$vercel$gcp" ]' "$S"
 t "trial run unsets inherited keys" grep -qF 'if [ "$profile" = trial ]; then unset OPENAI_API_KEY ANTHROPIC_API_KEY; fi' "$S"
+rm_line=$(grep -nF 'api_keys_remove || die "an API key from an earlier trial' "$S" | head -1 | cut -d: -f1)
+gh_line=$(grep -nF 'github_login "the $slot GitHub account"' "$S" | head -1 | cut -d: -f1)
+t "trial run removes earlier keys before GitHub sign-in (any later stop leaves none)" eval '[ -n "$rm_line" ] && [ -n "$gh_line" ] && [ "$rm_line" -lt "$gh_line" ]'
 t "idle slot removes leftover keys" eval 'awk "/No technical access listed/{f=1} f&&/api_keys_remove/{print; exit}" "$S" | grep -q api_keys_remove'
 echo "$n checks, $([ $fail = 0 ] && echo all ok || echo FAILED)"
 exit $fail

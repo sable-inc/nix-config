@@ -476,6 +476,10 @@ op_api_keys() { # op_api_keys <slot> <trial id>: copy both keys from the slot va
   # 3 the document is not for this trial (stop). Adds each key it stored or confirmed to $op_verified.
   local vault="Trial – $1" want="$2" doc doc_id key value stored rc=0
   op_verified=${op_verified:-}
+  if ! trial_id_ok "$want"; then
+    echo "trial-inputs.env has no usable TRIAL_ID, so the 1Password keys can't be matched to this trial. Ask the Onboarding bot to add TRIAL_ID to $1/trial-inputs.env, then rerun sable-setup." >&2
+    return 3
+  fi
   if ! op_trusted; then
     echo "warning: the 1Password CLI is not installed at $op_bin (root-owned, not writable by others); darwin-rebuild adds the 1password-cli cask" >&2; return 1
   fi
@@ -485,11 +489,6 @@ op_api_keys() { # op_api_keys <slot> <trial id>: copy both keys from the slot va
     return 1
   fi
   doc_id=$(printf '%s\n' "$doc" | doc_field TRIAL_ID)
-  if ! trial_id_ok "$want"; then
-    doc=""
-    echo "trial-inputs.env has no usable TRIAL_ID, so the 1Password keys can't be matched to this trial. Ask the Onboarding bot to add TRIAL_ID to $1/trial-inputs.env, then rerun sable-setup." >&2
-    return 3
-  fi
   if ! trial_id_ok "$doc_id" || [ "$doc_id" != "$want" ]; then
     doc=""
     echo "\"Trial API keys\" in vault \"$vault\" is for trial ${doc_id:-<no TRIAL_ID line>}, but this Mac is being set up for trial $want (TRIAL_ID in trial-inputs.env). No key was copied. Ask the Onboarding bot to run trial-api-keys/push_doc.py for trial $want, then rerun sable-setup." >&2
@@ -530,6 +529,10 @@ if [ "$profile" = trial ]; then
   inputs_repo="sable-inc/trial-inputs"
   host=$(scutil --get LocalHostName)
   case "$host" in sable-trial*) slot="${host#sable-}" ;; *) die "this Mac is $host; a trial Mac is named sable-trial<n>" ;; esac
+  # A trial Mac is reused: remove the last trial's API keys before any step that can stop setup. The key step
+  # below copies this trial's.
+  say "API keys from an earlier trial"
+  api_keys_remove || die "an API key from an earlier trial could not be removed from the login Keychain. Open Keychain Access, delete the ANTHROPIC_API_KEY and OPENAI_API_KEY entries (account sable), then rerun sable-setup."
   say "GitHub (the $slot GitHub account)"
   github_login "the $slot GitHub account" || echo "GitHub sign-in failed; trying the list already on this Mac"
   # Outside collaborators: accept every pending sable-inc repository invite. No other owner.
