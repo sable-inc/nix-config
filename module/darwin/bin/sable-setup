@@ -392,66 +392,117 @@ fi
 # >>> trial-api-keys
 # Every trialer gets an OpenAI and an Anthropic key, fresh for each trial (Matthew, Dec 11 2026). trial-tools
 # trial-api-keys/push_doc.py keeps them in the slot's vault "Trial – <slot>" as the 1Password Document
-# "Trial API keys": a .env with one OPENAI_API_KEY=... and one ANTHROPIC_API_KEY=... line. The slot's own
-# 1Password account (signed in in the 1Password app, with Settings > Developer > "Integrate with 1Password CLI"
-# on) can read that vault, so op copies both keys straight into the login Keychain. The hidden prompt is only
-# the fallback. Keys never reach argv, a file, the screen or shell history.
+# "Trial API keys": a .env with one TRIAL_ID=..., one OPENAI_API_KEY=... and one ANTHROPIC_API_KEY=... line.
+# TRIAL_ID must match TRIAL_ID in trial-inputs.env, so a document left from another trial is never used.
+# The slot's own 1Password account (signed in in the 1Password app, with Settings > Developer > "Integrate with
+# 1Password CLI" on) can read that vault, so op copies both keys straight into the login Keychain. The hidden
+# prompt is only the fallback. Keys never reach argv, a file, the screen or shell history.
+# op and security run from their fixed install paths, never from PATH (user-writable on a trial Mac).
+security_bin=/usr/bin/security
+op_bin=/usr/local/bin/op        # where the 1password-cli cask's pkg installs op
+op_owner_uid=0                  # op and its directory must be root-owned and not group/other-writable
+# The only 1Password account op may use (approved by Matthew Andrews). No override.
+op_account=sable-team.1password.com
 api_keys_wanted() { # api_keys_wanted <profile> <API_KEYS>: trials get keys unless API_KEYS=no; others only on yes
   [ "$2" = yes ] || { [ "$1" = trial ] && [ "$2" != no ]; }
 }
-api_key_value() { # api_key_value <VAR> < .env: the value of VAR's first line; fails unless it looks like a key
+doc_field() { # doc_field <VAR> < .env: the value of VAR's first line, without CR or surrounding double quotes
   local v
   v=$(sed -n "s/^$1=//p" | head -1 | tr -d '\r') || return 1
   case "$v" in \"*\") v=${v#\"}; v=${v%\"} ;; esac
+  printf '%s' "$v"
+}
+api_key_value() { # api_key_value <VAR> < .env: the value of VAR's first line; fails unless it looks like a key
+  local v
+  v=$(doc_field "$1") || return 1
   [ -n "$v" ] && [ "${#v}" -ge 20 ] && [[ "$v" =~ ^[A-Za-z0-9_-]+$ ]] || return 1
   printf '%s' "$v"
 }
+trial_id_ok() { # trial_id_ok <id>: a non-empty id of [A-Za-z0-9._-]
+  [ -n "$1" ] && [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]]
+}
+op_trusted() { # op_trusted: op is installed at $op_bin, and it and its directory are owned by $op_owner_uid and not group/other-writable
+  local f
+  [ -x "$op_bin" ] && [ ! -L "$op_bin" ] || return 1
+  for f in "$op_bin" "${op_bin%/*}"; do
+    [ -n "$(/usr/bin/find "$f" -maxdepth 0 -user "$op_owner_uid" ! -perm -g+w ! -perm -o+w 2>/dev/null)" ] || return 1
+  done
+}
+op_run() { # op_run <args>: op from $op_bin, with no environment that could point it at another account or server
+  /usr/bin/env -u OP_ACCOUNT -u OP_SERVICE_ACCOUNT_TOKEN -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN -u OP_CONFIG_DIR \
+    "$op_bin" --account "$op_account" "$@"
+}
 keychain_put() { # keychain_put <service> <value>: store under account sable; the value goes over stdin, not argv
   # security -i reads commands from stdin; api_key_value allowed only [A-Za-z0-9_-], so nothing needs quoting.
-  printf 'add-generic-password -U -a sable -s %s -w %s\n' "$1" "$2" | security -i >/dev/null 2>&1
+  printf 'add-generic-password -U -a sable -s %s -w %s\n' "$1" "$2" | "$security_bin" -i >/dev/null 2>&1
 }
 kc_lookup() { # kc_lookup <service>: 0 stored, 1 confirmed absent (errSecItemNotFound, 44), 2 the lookup failed
   local rc=0
-  security find-generic-password -a sable -s "$1" >/dev/null 2>&1 || rc=$?
+  "$security_bin" find-generic-password -a sable -s "$1" >/dev/null 2>&1 || rc=$?
   case $rc in 0) return 0 ;; 44) return 1 ;; *) return 2 ;; esac
 }
-api_keys_remove() { # delete every sable ANTHROPIC_API_KEY / OPENAI_API_KEY Keychain entry; 0 only when both are confirmed gone
-  local key n st rc=0
-  for key in ANTHROPIC_API_KEY OPENAI_API_KEY; do
-    n=0 st=0
-    while kc_lookup "$key" && [ $n -lt 5 ]; do
-      security delete-generic-password -a sable -s "$key" >/dev/null 2>&1 || true; n=$((n+1))
-    done
-    kc_lookup "$key" || st=$?
-    case $st in
-      1) echo "$key: not stored" ;;
-      0) echo "warning: could not remove $key from the login Keychain" >&2; rc=1 ;;
-      *) echo "warning: could not read the login Keychain to confirm $key is gone" >&2; rc=1 ;;
-    esac
+api_key_remove() { # api_key_remove <service>: delete the sable entry; 0 only when it is confirmed gone
+  local n=0 st=0
+  while kc_lookup "$1" && [ $n -lt 5 ]; do
+    "$security_bin" delete-generic-password -a sable -s "$1" >/dev/null 2>&1 || true; n=$((n+1))
   done
+  kc_lookup "$1" || st=$?
+  case $st in
+    1) echo "$1: not stored" ;;
+    0) echo "warning: could not remove $1 from the login Keychain" >&2; return 1 ;;
+    *) echo "warning: could not read the login Keychain to confirm $1 is gone" >&2; return 1 ;;
+  esac
+}
+close_terminals_note() {
+  you "Close every Terminal window that was open before this run: those windows keep the API keys they started with."
+}
+api_keys_remove() { # delete every sable ANTHROPIC_API_KEY / OPENAI_API_KEY Keychain entry; 0 only when both are confirmed gone
+  local key rc=0
+  for key in ANTHROPIC_API_KEY OPENAI_API_KEY; do api_key_remove "$key" || rc=1; done
+  close_terminals_note
   return $rc
 }
-op_api_keys() { # op_api_keys <slot>: copy both keys from the slot vault into the Keychain. 0 only when both match.
-  # Adds each key it stored or confirmed to $op_verified (space-separated).
-  local vault="Trial – $1" doc key value stored rc=0
+api_keys_drop_unverified() { # remove every key not in $op_verified; 0 only when each is confirmed gone
+  local key rc=0 dropped=""
+  for key in ANTHROPIC_API_KEY OPENAI_API_KEY; do
+    case " ${op_verified:-} " in *" $key "*) continue ;; esac
+    api_key_remove "$key" || rc=1; dropped=1
+  done
+  if [ -n "$dropped" ]; then close_terminals_note; fi
+  return $rc
+}
+op_api_keys() { # op_api_keys <slot> <trial id>: copy both keys from the slot vault into the Keychain
+  # 0 both stored or confirmed, 1 op missing or unreadable or a key unusable (fall back to the prompt),
+  # 3 the document is not for this trial (stop). Adds each key it stored or confirmed to $op_verified.
+  local vault="Trial – $1" want="$2" doc doc_id key value stored rc=0
   op_verified=${op_verified:-}
-  local account="${SABLE_OP_ACCOUNT:-sable-team.1password.com}"
-  if ! have op; then
-    echo "warning: the 1Password CLI (op) is not installed; darwin-rebuild adds the 1password-cli cask" >&2; return 1
+  if ! op_trusted; then
+    echo "warning: the 1Password CLI is not installed at $op_bin (root-owned, not writable by others); darwin-rebuild adds the 1password-cli cask" >&2; return 1
   fi
   you "1Password may ask to allow Terminal to use it: approve with Touch ID or the slot's 1Password password."
-  if ! doc=$(op --account "$account" document get "Trial API keys" --vault "$vault" 2>/dev/null) || [ -z "$doc" ]; then
-    echo "warning: op could not read \"Trial API keys\" in vault \"$vault\". Check 1Password is unlocked and signed in as $(slot_email 2>/dev/null || echo the slot account), and Settings > Developer > Integrate with 1Password CLI is on. If the document is missing, ask the Onboarding bot to run trial-api-keys/push_doc.py for $1." >&2
+  if ! doc=$(op_run document get "Trial API keys" --vault "$vault" 2>/dev/null) || [ -z "$doc" ]; then
+    echo "warning: op could not read \"Trial API keys\" in vault \"$vault\" (account $op_account). Check 1Password is unlocked and signed in as $(slot_email 2>/dev/null || echo the slot account), and Settings > Developer > Integrate with 1Password CLI is on. If the document is missing, ask the Onboarding bot to run trial-api-keys/push_doc.py for $1." >&2
     return 1
+  fi
+  doc_id=$(printf '%s\n' "$doc" | doc_field TRIAL_ID)
+  if ! trial_id_ok "$want"; then
+    doc=""
+    echo "trial-inputs.env has no usable TRIAL_ID, so the 1Password keys can't be matched to this trial. Ask the Onboarding bot to add TRIAL_ID to $1/trial-inputs.env, then rerun sable-setup." >&2
+    return 3
+  fi
+  if ! trial_id_ok "$doc_id" || [ "$doc_id" != "$want" ]; then
+    doc=""
+    echo "\"Trial API keys\" in vault \"$vault\" is for trial ${doc_id:-<no TRIAL_ID line>}, but this Mac is being set up for trial $want (TRIAL_ID in trial-inputs.env). No key was copied. Ask the Onboarding bot to run trial-api-keys/push_doc.py for trial $want, then rerun sable-setup." >&2
+    return 3
   fi
   for key in ANTHROPIC_API_KEY OPENAI_API_KEY; do
     if ! value=$(printf '%s\n' "$doc" | api_key_value "$key"); then
       echo "warning: \"Trial API keys\" has no usable $key line" >&2; rc=1; continue
     fi
-    stored=$(security find-generic-password -a sable -s "$key" -w 2>/dev/null || true)
+    stored=$("$security_bin" find-generic-password -a sable -s "$key" -w 2>/dev/null || true)
     if [ "$stored" = "$value" ]; then echo "$key: already stored (matches 1Password)"; op_verified="$op_verified $key"; continue; fi
     keychain_put "$key" "$value" || true
-    stored=$(security find-generic-password -a sable -s "$key" -w 2>/dev/null || true)
+    stored=$("$security_bin" find-generic-password -a sable -s "$key" -w 2>/dev/null || true)
     if [ "$stored" = "$value" ]; then echo "$key: stored from 1Password"; op_verified="$op_verified $key"
     else echo "warning: $key could not be saved in the login Keychain" >&2; rc=1; fi
   done
@@ -815,28 +866,34 @@ if [ -n "$agent_path" ]; then
   fi
 fi
 
+# >>> trial-api-keys-step
 if api_keys_wanted "$profile" "$api_keys"; then
   say "API keys (stored in the login Keychain, never shown)"
   you "Open a new Terminal window after setup: windows already open keep the keys they started with."
   op_verified=""
   if [ "$profile" = trial ]; then
-    op_api_keys "$slot" || you "Couldn't copy every key from 1Password; asking for the rest at the hidden prompt."
+    op_rc=0; op_api_keys "$slot" "$(input TRIAL_ID)" || op_rc=$?
+    # A trial Mac is reused: any entry not just checked against this trial's 1Password document may be the last
+    # trialer's. Remove it before anything can stop or prompt, so a failed read or a cancelled prompt leaves none.
+    api_keys_drop_unverified || die "an API key from an earlier trial could not be removed from the login Keychain. Open Keychain Access, delete the ANTHROPIC_API_KEY and OPENAI_API_KEY entries (account sable), then rerun sable-setup."
+    if [ "$op_rc" = 3 ]; then die "the 1Password \"Trial API keys\" document can't be matched to this trial (see above). No API key is stored on this Mac."; fi
+    if [ "$op_rc" != 0 ]; then you "Couldn't copy every key from 1Password; asking for the rest at the hidden prompt."; fi
   fi
   for key in ANTHROPIC_API_KEY OPENAI_API_KEY; do
     case " $op_verified " in *" $key "*) continue ;; esac
-    # A trial Mac is reused: an entry not just checked against this trial's 1Password document may be the last
-    # trialer's, so a trial always replaces it. Other profiles keep what is already stored.
-    if [ "$profile" != trial ] && security find-generic-password -a sable -s "$key" >/dev/null 2>&1; then
+    # Other profiles keep what is already stored.
+    if [ "$profile" != trial ] && "$security_bin" find-generic-password -a sable -s "$key" >/dev/null 2>&1; then
       echo "$key: already stored"; continue
     fi
     you "Paste this trial's $key from 1Password (Trial – ${slot:-<slot>} > Trial API keys) at the hidden prompt below (nothing shows as you type), twice."
-    security add-generic-password -U -a sable -s "$key" -w
+    "$security_bin" add-generic-password -U -a sable -s "$key" -w
   done
 elif [ "$profile" = trial ]; then
   # API_KEYS=no: new shells export whatever is in the Keychain, so remove a key left from an earlier trial.
   say "API keys (none for this trial)"
   api_keys_remove
 fi
+# <<< trial-api-keys-step
 
 if [ "$vercel" = yes ]; then
   say "Vercel"
