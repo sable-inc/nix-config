@@ -32,7 +32,15 @@ app_management_preflight() {
     fi
     for app in "$apps_dir"/*.app; do
         [ -d "$app" ] || continue
-        if ! sudo touch "$app/.DS_Store" >/dev/null 2>&1; then
+        if ! probe_err=$(sudo touch "$app/.DS_Store" 2>&1); then
+            case "$probe_err" in
+                *"Operation not permitted"*) ;;
+                *)
+                    # Not the TCC denial nix-darwin trips on (e.g. a full or read-only disk): show the real error.
+                    printf 'error: build-switch preflight could not write to %s:\n%s\n' "$app" "$probe_err" >&2
+                    return 1
+                    ;;
+            esac
             case "${TERM_PROGRAM:-}" in
                 Apple_Terminal) term=Terminal ;;
                 ghostty) term=Ghostty ;;
@@ -41,7 +49,7 @@ app_management_preflight() {
                 *) term="the terminal app you are using (Terminal, Ghostty or iTerm)" ;;
             esac
             printf 'error: permission denied when trying to update apps, aborting activation\n' >&2
-            printf '(build-switch preflight: nothing was built or changed)\n\n' >&2
+            printf '(build-switch preflight: nothing was built or changed; macOS said: %s)\n\n' "$probe_err" >&2
             printf 'macOS App Management is off for %s, so darwin-rebuild cannot update\n' "$term" >&2
             printf 'the apps in %s. To fix it:\n' "$apps_dir" >&2
             printf '  1. System Settings > Privacy & Security > App Management: turn on %s\n' "$term" >&2

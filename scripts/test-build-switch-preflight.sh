@@ -30,7 +30,8 @@ cat >"$t/bin/sudo" <<'EOF'
 #!/bin/sh
 echo "sudo $*" >>"$FAKE_LOG"
 if [ "$1" = -v ]; then exit "${FAKE_SUDO_V:-0}"; fi
-if [ "$1" = touch ] && [ "${FAKE_TOUCH_FAIL:-0}" = 1 ]; then echo "touch: Operation not permitted" >&2; exit 1; fi
+if [ "$1" = touch ] && [ "${FAKE_TOUCH_FAIL:-0}" = 1 ]; then echo "touch: $2: Operation not permitted" >&2; exit 1; fi
+if [ "$1" = touch ] && [ "${FAKE_TOUCH_FAIL:-0}" = 2 ]; then echo "touch: $2: No space left on device" >&2; exit 1; fi
 exec "$@"
 EOF
 chmod +x "$t/bin/launchctl" "$t/bin/sudo"
@@ -62,7 +63,7 @@ for sh in sh bash; do
   export FAKE_TOUCH_FAIL=1
   [ "$(run "$sh")" = 1 ] || err "$sh: missing App Management should fail"
   for want in 'error: permission denied when trying to update apps, aborting activation' \
-              'nothing was built or changed' \
+              'nothing was built or changed; macOS said: touch: ' \
               'System Settings > Privacy & Security > App Management: turn on Terminal' \
               'Quit Terminal completely (Cmd-Q), reopen it' \
               'cd /etc/nix-darwin && nix run path:.#build-switch' \
@@ -92,7 +93,14 @@ for sh in sh bash; do
   [ "$(run "$sh")" = 1 ] || err "$sh: failed sudo should fail"
   grep -qF 'sudo failed' "$t/errout" || err "$sh: should say sudo failed"
   if grep -qF 'App Management' "$t/errout"; then err "$sh: sudo failure must not blame App Management"; fi
-  export FAKE_SUDO_V=0 FAKE_TOUCH_FAIL=0
+  export FAKE_SUDO_V=0
+
+  # 8. a different write error is shown as is, not blamed on App Management
+  export FAKE_TOUCH_FAIL=2
+  [ "$(run "$sh")" = 1 ] || err "$sh: other write errors should fail"
+  grep -qF 'No space left on device' "$t/errout" || err "$sh: should show the real error"
+  if grep -qF 'App Management' "$t/errout"; then err "$sh: a full disk must not blame App Management"; fi
+  export FAKE_TOUCH_FAIL=0
 done
 
 # The runbook carries the searchable error text, the grant step and a troubleshooting row.
