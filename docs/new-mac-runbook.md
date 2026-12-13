@@ -181,7 +181,8 @@ The Mac is ready. Hand it over, or put it away until the trial or start date.
    slot's OpenAI and Anthropic keys from **Trial API keys** in the vault **Trial – <slot>** into the Keychain;
    approve the "allow Terminal" prompt with Touch ID or the slot's 1Password password. Nobody pastes a key.
    If setup stops because "Trial API keys" is for another trial (its `TRIAL_ID` differs from `trial-inputs.env`),
-   ask the Onboarding bot to rerun `trial-api-keys/push_doc.py` for this trial, then rerun `sable-setup`. When it
+   ask the Onboarding bot to rerun `trial-api-keys/push_doc.py` for this trial, then rerun `sable-setup`. If it
+   prints "Skipping API keys", fix what it names (the `trial-inputs.env` download, or 1Password) and rerun. When it
    says to close the Terminal windows that were open before the run, close them: they keep the old keys
 3. Type `sable-setup` and press Return
 4. Follow what it prints. Lines starting `>>` are things a person does: sign in to GitHub as

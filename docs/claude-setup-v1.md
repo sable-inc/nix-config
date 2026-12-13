@@ -123,18 +123,21 @@ TRIAL_TYPE="eng"                       # fde for an FDE trial
 Every trial gets an OpenAI and an Anthropic API key, fresh for each trial (Matthew, Dec 11 2026).
 trial-tools (`trial-api-keys/push_doc.py`) puts them in the slot's vault **Trial – <slot>** as the
 1Password Document **Trial API keys**, a `.env` with `TRIAL_ID=`, `OPENAI_API_KEY=` and `ANTHROPIC_API_KEY=` lines.
-Its `TRIAL_ID` must equal `TRIAL_ID` in `trial-inputs.env`; if it differs or either is missing, `sable-setup` stops
-and says which trial each one names, so a document left from another trial is never used.
+Its `TRIAL_ID` must equal `TRIAL_ID` in `trial-inputs.env`. If either is missing or unusable, setup stops with a
+fixed message; if both are valid but differ, it stops and names both, so a document left from another trial is
+never used. Keys are copied only when this run freshly downloaded `trial-inputs.env`: with only the copy already on
+the Mac (which may be the last trial's), setup skips keys and says so.
 `sable-setup` reads that document with the 1Password CLI at `/usr/local/bin/op` (root-owned, never from `PATH`;
 `op --account sable-team.1password.com document get "Trial API keys" --vault "Trial – <slot>"`), only on the
-account `sable-team.1password.com` (approved by Matthew Andrews), through the 1Password app's CLI integration as
-the slot's own 1Password account, and stores both keys in the login Keychain with `/usr/bin/security` (replacing a
-key left from an earlier trial). Nobody pastes anything. A trial run first deletes both keys and confirms they are
-gone, before the hostname check or any other step that can stop, so an interrupted run never leaves the last
-trialer's keys; the key step then deletes any key not just checked against this trial's document before it
-stops or prompts. Without a usable `TRIAL_ID` in `trial-inputs.env` it stops there, even if `op` is missing. Only
-when `op` can't read the document (not installed, 1Password locked, CLI integration off, document missing) does it
-ask for each missing key at a hidden prompt.
+account `sable-team.1password.com`, Sable's only 1Password account (approver: Matthew Andrews), through the
+1Password app's CLI integration as the slot's own 1Password account. It parses the document with shell builtins
+only and stores both keys in the login Keychain with `/usr/bin/security`. Nobody pastes anything. A trial run
+first deletes both keys and confirms they are gone, before the CLI installers, the `--unattended` exit or any step
+that can stop, so an interrupted run never leaves the last trialer's keys; the key step then deletes any key not
+just checked against this trial's document before it stops or prompts. When `op` can't read the document (not
+installed, 1Password locked, CLI integration off, document missing), setup skips keys with a message instead of
+prompting. The hidden prompt is used only after the document's `TRIAL_ID` matched, for a key line that is missing
+or could not be saved.
 Keys never go in a file, on a command line or in shell history; new shells export them as `ANTHROPIC_API_KEY` and
 `OPENAI_API_KEY`. `API_KEYS="no"` skips keys for a trial and removes any left in the Keychain. Idle slots (no
 `TRIAL_GITHUB_USER`) get no keys. Whenever setup removes keys it says to close every Terminal window that was
