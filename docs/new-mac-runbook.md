@@ -169,6 +169,9 @@ For each Mac:
    the host turns it on the trial morning before the trialer starts
 
 7. **Every Mac: App Management for Terminal, once per Mac, before anyone runs build-switch by hand.**
+   Sable Trial and Sable Trial (idle) Macs get this from the Iru profile "Sable: App Management (Terminal, Ghostty)"
+   (mdm/app-management-pppc.mobileconfig, added Dec 13, 2026): check the switches are already on and skip ahead. Sable Onboard
+   and Default Blueprint Macs, and iTerm or Cursor's terminal on any Mac, still need the steps below.
    The first Iru bootstrap doesn't need this, but every later `cd /etc/nix-darwin && nix run path:.#build-switch`
    typed in a terminal does (installing a tool, a `sable-doctor` fix, a config update). Without it the run stops at
    `error: permission denied when trying to update apps, aborting activation` (Eliott's trial Mac, Dec 13, 2026).
