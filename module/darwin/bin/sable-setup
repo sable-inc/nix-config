@@ -484,7 +484,7 @@ op_api_keys() { # op_api_keys <slot> <trial id>: copy both keys from the slot va
     echo "warning: the 1Password CLI is not installed at $op_bin (root-owned, not writable by others); darwin-rebuild adds the 1password-cli cask" >&2; return 1
   fi
   you "1Password may ask to allow Terminal to use it: approve with Touch ID or the slot's 1Password password."
-  if ! doc=$(op_run document get "Trial API keys" --vault "$vault" 2>/dev/null) || [ -z "$doc" ]; then
+  if ! doc=$(op_run document get "Trial API keys" --vault "$vault" 2>/dev/null); then
     echo "warning: op could not read \"Trial API keys\" in vault \"$vault\" (account $op_account). Check 1Password is unlocked and signed in as $(slot_email 2>/dev/null || echo the slot account), and Settings > Developer > Integrate with 1Password CLI is on. If the document is missing, ask the Onboarding bot to run trial-api-keys/push_doc.py for $1." >&2
     return 1
   fi

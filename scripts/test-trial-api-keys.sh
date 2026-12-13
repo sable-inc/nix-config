@@ -98,6 +98,9 @@ t "TRIAL_ID mismatch stores nothing" gone
 printf 'OPENAI_API_KEY=%s\nANTHROPIC_API_KEY=%s\n' "$OA" "$AN" >"$T/doc.env"
 op_api_keys trial2 "$ID" >>"$all_out" 2>&1; rc=$?
 t "document without TRIAL_ID returns 3" eval '[ "$rc" = 3 ] && gone'
+printf '\n\n' >"$T/doc.env"
+op_api_keys trial2 "$ID" >>"$all_out" 2>&1; rc=$?
+t "readable but empty document returns 3" eval '[ "$rc" = 3 ] && gone'
 doc "$ID"
 op_api_keys trial2 "" >>"$all_out" 2>&1; rc=$?
 t "trial-inputs.env without TRIAL_ID returns 3" eval '[ "$rc" = 3 ] && gone'
