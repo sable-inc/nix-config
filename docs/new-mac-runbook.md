@@ -168,6 +168,18 @@ For each Mac:
    and the Onboarding bot reads that output the night before each trial; if a switch is off,
    the host turns it on the trial morning before the trialer starts
 
+7. **Every Mac: App Management for Terminal, once per Mac, before anyone runs build-switch by hand.**
+   The first Iru bootstrap doesn't need this, but every later `cd /etc/nix-darwin && nix run path:.#build-switch`
+   typed in a terminal does (installing a tool, a `sable-doctor` fix, a config update). Without it the run stops at
+   `error: permission denied when trying to update apps, aborting activation` (Eliott's trial Mac, Dec 13, 2026).
+   Log in as `sable`, open **System Settings > Privacy & Security > App Management**, and turn on **Terminal**.
+   If **Ghostty** (or iTerm, or Cursor's built-in terminal) will be used for build-switch, turn that on too. Use **+**
+   to add an app that isn't listed (Terminal is in Applications > Utilities). Then quit each of those apps completely
+   (**Cmd-Q**, not just closing the window) and reopen it; macOS only applies the switch to a freshly started app.
+   Full Disk Access is **not** needed; nix-darwin wants it only when build-switch runs over SSH, which we don't do.
+   Trial cleanups don't undo this; redo it after an erase. build-switch checks this first and, if it's off, stops
+   before building and prints these same steps
+
 The Mac is ready. Hand it over, or put it away until the trial or start date.
 
 ## Part G. The person's first morning
@@ -176,6 +188,8 @@ The Mac is ready. Hand it over, or put it away until the trial or start date.
 
 1. Log in as `sable`. Open **Terminal** (Spotlight: Cmd-Space, type Terminal, Return). It must
    be the app called Terminal, not Ghostty or Orca
+   (Terminal already has App Management from Part F step 7; if a build-switch ever stops with
+   "permission denied when trying to update apps", see "If something goes wrong")
 2. Open **1Password** (signed in as the slot's account, e.g. trial1@sable.ai) and unlock it. In
    **Settings > Developer**, check **Integrate with 1Password CLI** is on. `sable-setup` uses it to copy the
    slot's OpenAI and Anthropic keys from **Trial API keys** in the vault **Trial – <slot>** into the Keychain;
@@ -273,6 +287,7 @@ the menu bar choose **Recovery Assistant > Erase Mac**.
 | Wrong or no owner in Vanta | The asset tag isn't the email's first part | Set the owner in app.vanta.com > Computers, and fix the asset tag in Iru |
 | Bootstrap shows Failed | Something in the install | Leave the Mac on and logged in; send Matthew the device page link. The log is `/var/log/sable-bootstrap.log` on the Mac |
 | FileVault shows Error | Usually just early | Check again after the next sync |
+| `error: permission denied when trying to update apps, aborting activation` from `nix run path:.#build-switch` (or darwin-rebuild), or build-switch's preflight saying App Management is off | The terminal app doesn't have macOS App Management, so nix-darwin can't update the apps in /Applications/Nix Apps. Nothing was changed | System Settings > Privacy & Security > App Management: turn on the terminal you ran it in (Terminal, Ghostty, iTerm or Cursor; **+** to add it). Quit that app with **Cmd-Q**, reopen it, and run `cd /etc/nix-darwin && nix run path:.#build-switch` again. Full Disk Access is not needed. If the switch is already on, turn it off and on, then Cmd-Q and reopen. Part F step 7 |
 | `sable-setup` says "stopped: ..." | A missing input or sign-in | Read the line; it says what's missing. Send it to the Onboarding bot or Matthew |
 
 ## Part I. Only if Apple Business can't take the Mac at all
