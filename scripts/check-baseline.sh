@@ -298,17 +298,18 @@ must grep -q "etc.\"sable-homebrew-admin\" = lib.mkIf config.sable.homebrewAdmin
 must grep -q "/etc/sable-homebrew-admin" module/darwin/bin/sable-doctor
 sed -n "/# >>> homebrew-admin/,/# <<< homebrew-admin/p" module/darwin/bin/sable-doctor >$t/doc.sh
 : >$t/marker
-doc() { # doc <marker path> <uid> <prefix owner> <sable is admin 0/1>
-  SABLE_HOMEBREW_ADMIN_MARKER=$1 STUB_UID=$2 STUB_OWNER=$3 STUB_SADMIN=$4 bash -c "ok() { echo \"PASS \$1\"; }; bad() { echo \"FAIL \$1\"; }; note() { echo \"WARN \$1\"; }; id() { [ -n \"\$STUB_UID\" ] && echo \"\$STUB_UID\"; }; stat() { echo \"\$STUB_OWNER\"; }; dseditgroup() { [ \"\$STUB_SADMIN\" = 1 ]; }; . $t/doc.sh"
+doc() { # doc <marker path> <uid> <prefix owner> <sable is admin 0/1> [sableadmin is admin 0/1, default 1]
+  SABLE_HOMEBREW_ADMIN_MARKER=$1 STUB_UID=$2 STUB_OWNER=$3 STUB_SADMIN=$4 STUB_AADMIN=${5:-1} bash -c "ok() { echo \"PASS \$1\"; }; bad() { echo \"FAIL \$1\"; }; note() { echo \"WARN \$1\"; }; id() { [ -n \"\$STUB_UID\" ] && echo \"\$STUB_UID\"; }; stat() { echo \"\$STUB_OWNER\"; }; dseditgroup() { case \"\$*\" in *sableadmin*) [ \"\$STUB_AADMIN\" = 1 ] ;; *) [ \"\$STUB_SADMIN\" = 1 ] ;; esac; }; . $t/doc.sh"
 }
 [ -z "$(doc $t/no-marker 400 sableadmin 0)" ] || { echo "doctor checked sableadmin without the option" >&2; exit 1; }
 on=$t/marker
 out=$(doc "$on" 400 sableadmin 0)
-[ "$(printf "%s\n" "$out" | grep -c "^PASS")" = 3 ] && ! printf "%s\n" "$out" | grep -q "^FAIL\|^WARN" || { echo "healthy admin: $out" >&2; exit 1; }
+[ "$(printf "%s\n" "$out" | grep -c "^PASS")" = 4 ] && ! printf "%s\n" "$out" | grep -q "^FAIL\|^WARN" || { echo "healthy admin: $out" >&2; exit 1; }
 doc "$on" "" sable 0 | grep -q "^FAIL sableadmin exists"
 doc "$on" 600 sableadmin 0 | grep -q "^FAIL sableadmin is hidden"
 doc "$on" 400 sable 0 | grep -q "^FAIL sableadmin owns /opt/homebrew"
 doc "$on" 400 sableadmin 1 | grep -q "^WARN sable is still an admin"
+doc "$on" 400 sableadmin 0 0 | grep -q "^FAIL sableadmin is an admin"
 # Iru bootstrap: passwordless sudo for sableadmin during the run only when the configuration to be built turns
 # the option on and sableadmin is an admin, added before build-switch
 b=target/aarch64-darwin/bootstrap

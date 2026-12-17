@@ -351,7 +351,7 @@ Known gap: every Iru bootstrap or update run still gives `sable` passwordless su
    password, not `sable`'s: have it ready. If the run stops after the hand-off line, rerun build-switch (the
    hand-off and `brew bundle` pick up where they stopped) or roll back (below).
    `find /opt/homebrew ! -user sableadmin | head` prints nothing. Run it once more: no hand-off line this time
-4. `sable-doctor` passes `sableadmin exists`, `sableadmin is hidden` and `sableadmin owns /opt/homebrew`, and
+4. `sable-doctor` passes `sableadmin exists`, `sableadmin is hidden`, `sableadmin is an admin` and `sableadmin owns /opt/homebrew`, and
    warns that `sable` is still an admin
 5. Note the owner of each self-updating app: `stat -f %Su /Applications/{Cursor,"Google Chrome",Claude,ChatGPT,zoom.us}.app`
 6. Demote `sable` to a standard user in Iru. Log out and back in as `sable`

@@ -154,6 +154,8 @@ if [ -e "${SABLE_HOMEBREW_ADMIN_MARKER:-/etc/sable-homebrew-admin}" ]; then
     ok "sableadmin exists (Homebrew admin)"
     if [ "$admin_uid" -lt 500 ]; then ok "sableadmin is hidden (UID $admin_uid, below 500)"
     else bad "sableadmin is hidden (UID $admin_uid is not below 500)" "recreate sableadmin in Iru with a UID below 500"; fi
+    if dseditgroup -o checkmember -m sableadmin admin >/dev/null 2>&1; then ok "sableadmin is an admin"
+    else bad "sableadmin is an admin" "make sableadmin an admin in Iru (activation stops without it)"; fi
   fi
   if [ "$(stat -f %Su "$brew_prefix" 2>/dev/null)" = sableadmin ]; then ok "sableadmin owns $brew_prefix"
   else bad "sableadmin owns $brew_prefix" "rerun build-switch from an admin account (activation hands $brew_prefix to sableadmin)"; fi
