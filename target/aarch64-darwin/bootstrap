@@ -124,11 +124,6 @@ trap 'exit 1' HUP INT TERM
 # Sudo enforces expiry even after SIGKILL or reboot, when cleanup traps cannot run.
 sudo_expires_at="$(date -u -v+2H +%Y%m%d%H%M%SZ)"
 printf '%s ALL=(ALL) NOTAFTER=%s NOPASSWD: ALL\n' "$user" "$sudo_expires_at" > "$sudoers_file"
-# With sable.homebrewAdmin, brew bundle runs as sableadmin, and pkg casks and zap call sudo as it, with no TTY here.
-# sableadmin is already an admin, so this only skips its password during the run.
-if id sableadmin >/dev/null 2>&1 && dseditgroup -o checkmember -m sableadmin admin >/dev/null 2>&1; then
-  printf '%s ALL=(ALL) NOTAFTER=%s NOPASSWD: ALL\n' sableadmin "$sudo_expires_at" >> "$sudoers_file"
-fi
 chmod 0440 "$sudoers_file"
 visudo -cf "$sudoers_file" >/dev/null || die "bad sudoers drop-in"
 
@@ -271,6 +266,13 @@ head="$(as_user git rev-parse HEAD)"
 if [ "$update" = 1 ] && [ "$(cat "$built_file" 2>/dev/null)" = "$head" ]; then
   log "update: already built ${head:0:7}, nothing to do"
   exit 0
+fi
+# With sable.homebrewAdmin (read from the configuration about to be built), brew bundle runs as sableadmin,
+# and pkg casks and zap call sudo as it, with no TTY here. Same expiry and removal as the rule above.
+if [ "$(as_user nix --extra-experimental-features 'nix-command flakes' eval path:.#darwinConfigurations.aarch64-darwin.config.sable.homebrewAdmin 2>/dev/null)" = true ] &&
+  id sableadmin >/dev/null 2>&1 && dseditgroup -o checkmember -m sableadmin admin >/dev/null 2>&1; then
+  printf '%s ALL=(ALL) NOTAFTER=%s NOPASSWD: ALL\n' sableadmin "$sudo_expires_at" >> "$sudoers_file"
+  visudo -cf "$sudoers_file" >/dev/null || die "bad sudoers drop-in"
 fi
 log "build-switch: running (${head:0:7})"
 as_user nix --extra-experimental-features 'nix-command flakes' run path:.#build-switch

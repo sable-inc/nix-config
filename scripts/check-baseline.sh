@@ -309,10 +309,13 @@ doc "$on" "" sable 0 | grep -q "^FAIL sableadmin exists"
 doc "$on" 600 sableadmin 0 | grep -q "^FAIL sableadmin is hidden"
 doc "$on" 400 sable 0 | grep -q "^FAIL sableadmin owns /opt/homebrew"
 doc "$on" 400 sableadmin 1 | grep -q "^WARN sable is still an admin"
-# Iru bootstrap: passwordless sudo for sableadmin too during the run, only when it exists and is an admin
+# Iru bootstrap: passwordless sudo for sableadmin during the run only when the configuration to be built turns
+# the option on and sableadmin is an admin, added before build-switch
 b=target/aarch64-darwin/bootstrap
 must grep -q "printf .%s ALL=(ALL) NOTAFTER=%s NOPASSWD: ALL.n. sableadmin \"\$sudo_expires_at\" >> \"\$sudoers_file\"" $b
-must grep -qF "if id sableadmin >/dev/null 2>&1 && dseditgroup -o checkmember -m sableadmin admin" $b
+must grep -qF "eval path:.#darwinConfigurations.aarch64-darwin.config.sable.homebrewAdmin 2>/dev/null)\" = true ]" $b
+must grep -qF "id sableadmin >/dev/null 2>&1 && dseditgroup -o checkmember -m sableadmin admin" $b
+[ "$(grep -n "sableadmin \"\$sudo_expires_at\"" $b | cut -d: -f1)" -lt "$(grep -n "^log \"build-switch: running" $b | cut -d: -f1)" ]
 grep -qF "Part J. Homebrew admin" docs/new-mac-runbook.md && grep -q "autoMigrate" docs/new-mac-runbook.md && grep -q "^\*\*Rollback\*\*" docs/new-mac-runbook.md
 '
 need "release installers: arch map, sha256 verified, bad checksum keeps the old install" bash -c '
