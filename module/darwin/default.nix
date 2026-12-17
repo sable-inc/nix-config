@@ -8,6 +8,11 @@
 }:
 let
   sharedSystemPackages = import ../shared/system-packages.nix { inherit pkgs; };
+  # The hidden IT admin Iru creates. With sable.homebrewAdmin it owns and runs Homebrew, so `user`
+  # (still primaryUser, for the dock, Finder and system defaults) can be a standard account.
+  brewAdmin = "sableadmin";
+  brewUser = if config.sable.homebrewAdmin then brewAdmin else user;
+  brewPrefix = config.homebrew.prefix;
 in
 {
   imports = [
@@ -16,6 +21,12 @@ in
     ./profile.nix
     ./orca.nix
     ./agents.nix
+    {
+      options.sable.homebrewAdmin = lib.mkEnableOption ''
+        Homebrew owned by the hidden admin ${brewAdmin} instead of ${user}, so ${user} can be demoted to a
+        standard user. Iru must create ${brewAdmin} first. Opt in per Mac in local.nix (docs/new-mac-runbook.md, Part J)
+      '';
+    }
   ];
   environment = {
     shells = [
@@ -27,6 +38,8 @@ in
   };
   homebrew = {
     enable = true;
+    # nix-darwin runs `sudo --user=<homebrew.user> brew bundle`; it defaults to primaryUser, so set it with nix-homebrew.user.
+    user = brewUser;
     brews = [
       "livekit-cli"
     ];
@@ -68,7 +81,7 @@ in
     };
   };
   nix-homebrew = {
-    inherit user;
+    user = brewUser;
     enable = true;
     autoMigrate = true;
   };
@@ -84,6 +97,40 @@ in
     touchIdAuth = true;
   };
   system = {
+    # >>> homebrew-admin (scripts/check-baseline.sh reads this block)
+    # Checks run before activation changes anything. nix-homebrew's setup runs `id -u` and `dscl` on the
+    # user much later and dies part way through, so a missing admin stops here, with the fix.
+    checks.text = lib.mkIf config.sable.homebrewAdmin ''
+      brewAdminError=""
+      if ! brewAdminUid=$(/usr/bin/id -u ${brewAdmin} 2>/dev/null); then
+        brewAdminError="the user ${brewAdmin} does not exist"
+      elif [ "$brewAdminUid" -ge 500 ]; then
+        brewAdminError="${brewAdmin} has UID $brewAdminUid, not below 500, so it is not hidden"
+      elif ! /usr/sbin/dseditgroup -o checkmember -m ${brewAdmin} admin >/dev/null 2>&1; then
+        brewAdminError="${brewAdmin} is not in the admin group"
+      elif ! brewAdminHome=$(/usr/bin/dscl . -read /Users/${brewAdmin} NFSHomeDirectory 2>/dev/null) ||
+        [ ! -d "''${brewAdminHome#NFSHomeDirectory: }" ]; then
+        brewAdminError="${brewAdmin} has no home directory (brew bundle runs with it as HOME)"
+      fi
+      if [ -n "$brewAdminError" ]; then
+        printf >&2 '\e[1;31merror: sable.homebrewAdmin is on, but %s; aborting activation\e[0m\n' "$brewAdminError"
+        printf >&2 'Nothing was changed. Either:\n'
+        printf >&2 '  - create the hidden admin ${brewAdmin} in Iru (UID below 500, in admin, with a home directory) and rerun build-switch, or\n'
+        printf >&2 '  - remove sable.homebrewAdmin from /etc/nix-darwin/local.nix and rerun build-switch (as an admin).\n'
+        printf >&2 'See docs/new-mac-runbook.md, Part J.\n'
+        exit 2
+      fi
+    '';
+    # nix-homebrew chowns only what it creates: autoMigrate acts on a non-nix Homebrew, and an already
+    # nix-managed prefix keeps its owner. Hand over what ${user} still owns before `brew bundle` runs as
+    # ${brewAdmin}. -h: never follow a link (Library/Homebrew points into the nix store).
+    activationScripts.extraActivation.text = lib.mkIf config.sable.homebrewAdmin ''
+      if [ -d ${brewPrefix} ] && [ -n "$(/usr/bin/find ${brewPrefix} ! -user ${brewAdmin} -print -quit)" ]; then
+        echo >&2 "handing ${brewPrefix} to ${brewAdmin}..."
+        /usr/bin/find ${brewPrefix} ! -user ${brewAdmin} -exec /usr/sbin/chown -h ${brewAdmin} {} +
+      fi
+    '';
+    # <<< homebrew-admin
     configurationRevision = self.rev or self.dirtyRev or null;
     defaults = {
       dock = {

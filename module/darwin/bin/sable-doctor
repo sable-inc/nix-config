@@ -142,6 +142,26 @@ check "arm64" "Apple Silicon Mac required" test "$(uname -m)" = arm64
 check "user is sable" "recreate the admin account with short name 'sable'" test "$(id -un)" = sable
 check "nix-darwin switched" "cd /etc/nix-darwin && nix run path:.#build-switch" test -L /run/current-system
 check "Homebrew" "rerun build-switch" brew --version
+# >>> homebrew-admin
+# With sable.homebrewAdmin in local.nix (default.nix), the hidden admin sableadmin owns and runs Homebrew,
+# so sable can be a standard user. Iru creates sableadmin. docs/new-mac-runbook.md, Part J.
+brew_prefix=${SABLE_BREW_PREFIX:-/opt/homebrew}
+if grep -Eq '^[[:space:]]*sable\.homebrewAdmin *= *true;' "$profile_file" 2>/dev/null; then
+  admin_uid=$(id -u sableadmin 2>/dev/null || true)
+  if [ -z "$admin_uid" ]; then
+    bad "sableadmin exists (Homebrew admin)" "create the hidden admin sableadmin in Iru, then rerun build-switch from an admin account"
+  else
+    ok "sableadmin exists (Homebrew admin)"
+    if [ "$admin_uid" -lt 500 ]; then ok "sableadmin is hidden (UID $admin_uid, below 500)"
+    else bad "sableadmin is hidden (UID $admin_uid is not below 500)" "recreate sableadmin in Iru with a UID below 500"; fi
+  fi
+  if [ "$(stat -f %Su "$brew_prefix" 2>/dev/null)" = sableadmin ]; then ok "sableadmin owns $brew_prefix"
+  else bad "sableadmin owns $brew_prefix" "rerun build-switch from an admin account (activation hands $brew_prefix to sableadmin)"; fi
+  if dseditgroup -o checkmember -m sable admin >/dev/null 2>&1; then
+    note "sable is still an admin; demote it in Iru once the trial2 checks in docs/new-mac-runbook.md Part J pass"
+  fi
+fi
+# <<< homebrew-admin
 
 echo "== apps"
 for app in "Google Chrome" Claude ChatGPT zoom.us "Wispr Flow" Ghostty OrbStack Notion 1Password Granola Linear Orca; do

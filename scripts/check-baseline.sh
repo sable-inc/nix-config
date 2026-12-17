@@ -246,6 +246,71 @@ if ! run onboard "$t/none" | grep -q "^FAIL Devin Desktop"; then echo "onboard w
 if ! run trial "$t/with" | grep -q "^FAIL Devin Desktop is not on trial Macs"; then echo "trial with app should fail" >&2; exit 1; fi
 if ! run trial "$t/none" | grep -q "^PASS no Devin Desktop"; then echo "trial without app should pass" >&2; exit 1; fi
 n=$(run default "$t/with" | wc -l); if [ "$n" != 0 ]; then echo "default profile must print nothing" >&2; exit 1; fi'
+need "Homebrew admin (sable.homebrewAdmin, BOT-6038): sableadmin owns and runs Homebrew, sable stays primaryUser; activation stops first when sableadmin is missing, not hidden, not admin or homeless; hand-off never follows links; doctor and bootstrap cover it" bash -c '
+set -e
+must() { "$@" || { echo "assertion failed: $*" >&2; exit 1; }; }
+mustnot() { if "$@"; then echo "assertion should have failed: $*" >&2; exit 1; fi; }
+t=$(mktemp -d); trap "rm -rf $t" EXIT
+f=module/darwin/default.nix
+must grep -q "brewAdmin = \"sableadmin\";" $f
+must grep -q "brewUser = if config.sable.homebrewAdmin then brewAdmin else user;" $f
+[ "$(grep -c "^    user = brewUser;" $f)" = 2 ] || { echo "homebrew.user and nix-homebrew.user must both be brewUser" >&2; exit 1; }
+must grep -q "^    primaryUser = user;" $f
+mustnot grep -q "inherit user;" $f
+block() { sed -n "/^    $1 = lib.mkIf config.sable.homebrewAdmin/,/^    \x27\x27;/p" $f | sed "1d;\$d"; }
+# activation guard: the real text, with the system tools replaced by stubs
+printf "#!/bin/sh\n[ -n \"\$STUB_UID\" ] && echo \"\$STUB_UID\"\n" >$t/id
+printf "#!/bin/sh\n[ \"\$STUB_ADMIN\" = 1 ]\n" >$t/dseditgroup
+printf "#!/bin/sh\n[ -n \"\$STUB_HOME\" ] && echo \"NFSHomeDirectory: \$STUB_HOME\"\n" >$t/dscl
+printf "#!/bin/sh\necho \"\$*\" >>%s/chown.log\n" "$t" >$t/chown
+chmod +x $t/id $t/dseditgroup $t/dscl $t/chown
+block checks.text | sed "s#\${brewAdmin}#sableadmin#g; s#\x27\x27\\\${#\${#g; s#/usr/bin/id #$t/id #; s#/usr/sbin/dseditgroup #$t/dseditgroup #; s#/usr/bin/dscl #$t/dscl #" >$t/check.sh
+must grep -q "exit 2" $t/check.sh
+guard() { # guard <uid> <in admin 0/1> <home> <expected message or empty for pass>
+  rc=0; out=$(STUB_UID=$1 STUB_ADMIN=$2 STUB_HOME=$3 bash -e $t/check.sh 2>&1) || rc=$?
+  if [ -z "$4" ]; then [ "$rc" = 0 ] && [ -z "$out" ] || { echo "guard should pass ($*): rc=$rc $out" >&2; exit 1; }; return; fi
+  [ "$rc" = 2 ] || { echo "guard should exit 2 ($*), got $rc" >&2; exit 1; }
+  printf "%s" "$out" | grep -qF "$4" && printf "%s" "$out" | grep -qF "Nothing was changed" || { echo "guard message ($*): $out" >&2; exit 1; }
+}
+guard "" 1 $t "the user sableadmin does not exist"
+guard 501 1 $t "has UID 501, not below 500"
+guard 400 0 $t "is not in the admin group"
+guard 400 1 "" "has no home directory"
+guard 400 1 $t/missing "has no home directory"
+guard 400 1 $t ""
+must grep -qF "sable.homebrewAdmin is on, but" docs/new-mac-runbook.md
+# hand-off: chowns every file not owned by the admin, links themselves (-h), never the link target
+me=$(id -un); other=$(awk -F: -v me="$me" "\$1!=me && \$1!=\"\"{print \$1; exit}" /etc/passwd)
+mkdir -p $t/prefix/Library; : >$t/prefix/brew; : >$t/outside; ln -s $t/outside $t/prefix/Library/Homebrew
+handoff() { block activationScripts.extraActivation.text | sed "s#\${brewPrefix}#$2#g; s#\${brewAdmin}#$1#g; s#/usr/sbin/chown #$t/chown #" >$t/handoff.sh; rm -f $t/chown.log; bash -e $t/handoff.sh 2>/dev/null; }
+handoff "$me" $t/prefix; [ ! -e $t/chown.log ] || { echo "chowned a prefix the admin already owns" >&2; exit 1; }
+handoff "$other" $t/nope; [ ! -e $t/chown.log ] || { echo "chowned a missing prefix" >&2; exit 1; }
+handoff "$other" $t/prefix
+must grep -q "^-h $other " $t/chown.log
+must grep -q " $t/prefix/Library/Homebrew" $t/chown.log
+must grep -q " $t/prefix/brew" $t/chown.log
+mustnot grep -q "$t/outside" $t/chown.log
+# doctor: only with the opt-in line in local.nix
+sed -n "/# >>> homebrew-admin/,/# <<< homebrew-admin/p" module/darwin/bin/sable-doctor >$t/doc.sh
+doc() { # doc <local.nix line> <uid> <prefix owner> <sable is admin 0/1>
+  printf "%s\n" "{ ... }:" "{" "  sable.profile = \"trial\";" "$1" "}" >$t/local.nix
+  STUB_UID=$2 STUB_OWNER=$3 STUB_SADMIN=$4 bash -c "ok() { echo \"PASS \$1\"; }; bad() { echo \"FAIL \$1\"; }; note() { echo \"WARN \$1\"; }; id() { [ -n \"\$STUB_UID\" ] && echo \"\$STUB_UID\"; }; stat() { echo \"\$STUB_OWNER\"; }; dseditgroup() { [ \"\$STUB_SADMIN\" = 1 ]; }; profile_file=$t/local.nix; . $t/doc.sh"
+}
+[ -z "$(doc "" 400 sableadmin 0)" ] || { echo "doctor checked sableadmin without the opt-in" >&2; exit 1; }
+[ -z "$(doc "  # sable.homebrewAdmin = true;" 400 sableadmin 0)" ] || { echo "doctor read a commented-out opt-in" >&2; exit 1; }
+on="  sable.homebrewAdmin = true;"
+out=$(doc "$on" 400 sableadmin 0)
+[ "$(printf "%s\n" "$out" | grep -c "^PASS")" = 3 ] && ! printf "%s\n" "$out" | grep -q "^FAIL\|^WARN" || { echo "healthy admin: $out" >&2; exit 1; }
+doc "$on" "" sable 0 | grep -q "^FAIL sableadmin exists"
+doc "$on" 600 sableadmin 0 | grep -q "^FAIL sableadmin is hidden"
+doc "$on" 400 sable 0 | grep -q "^FAIL sableadmin owns /opt/homebrew"
+doc "$on" 400 sableadmin 1 | grep -q "^WARN sable is still an admin"
+# Iru bootstrap: passwordless sudo for sableadmin too during the run, only when local.nix opts in
+b=target/aarch64-darwin/bootstrap
+must grep -q "printf .%s ALL=(ALL) NOTAFTER=%s NOPASSWD: ALL.n. sableadmin \"\$sudo_expires_at\" >> \"\$sudoers_file\"" $b
+must grep -qF "sable\\.homebrewAdmin *= *true;" $b
+grep -qF "Part J. Homebrew admin" docs/new-mac-runbook.md && grep -q "autoMigrate" docs/new-mac-runbook.md && grep -q "^\*\*Rollback\*\*" docs/new-mac-runbook.md
+'
 need "release installers: arch map, sha256 verified, bad checksum keeps the old install" bash -c '
 set -e
 must() { "$@" || { echo "assertion failed: $*" >&2; exit 1; }; }
