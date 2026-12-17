@@ -292,6 +292,7 @@ the menu bar choose **Recovery Assistant > Erase Mac**.
 | FileVault shows Error | Usually just early | Check again after the next sync |
 | `error: permission denied when trying to update apps, aborting activation` from `nix run path:.#build-switch` (or darwin-rebuild), or build-switch's preflight saying App Management is off | The terminal app doesn't have macOS App Management, so nix-darwin can't update the apps in /Applications/Nix Apps. Nothing was changed | System Settings > Privacy & Security > App Management: turn on the terminal you ran it in (Terminal, Ghostty, iTerm or Cursor; **+** to add it). Quit that app with **Cmd-Q**, reopen it, and run `cd /etc/nix-darwin && nix run path:.#build-switch` again. Full Disk Access is not needed. If the switch is already on, turn it off and on, then Cmd-Q and reopen. Part F step 7 |
 | `sable-setup` says "stopped: ..." | A missing input or sign-in | Read the line; it says what's missing. Send it to the Onboarding bot or Matthew |
+| `error: sable.homebrewAdmin is on, but ...; aborting activation` | `local.nix` opts in to the Homebrew admin, but `sableadmin` is missing, not hidden, not an admin or has no home folder. Nothing was changed | Fix `sableadmin` in Iru, or remove the `sable.homebrewAdmin` line from `/etc/nix-darwin/local.nix`, then rerun build-switch. Part J |
 
 ## Part I. Only if Apple Business can't take the Mac at all
 
@@ -305,3 +306,67 @@ one case where you create the account yourself:
    code there, and follow the link on the Mac. Then in Iru: Devices > the Mac's name > **Edit device details** > **Edit asset tag** >
    type the asset tag from Part A > save
 4. Continue at Part F
+
+## Part J. Homebrew admin, so `sable` can be a standard user (trial Macs, BOT-6038)
+
+Out of the box `sable` owns Homebrew (`/opt/homebrew`) and every `brew bundle` runs as `sable`, so `sable`
+must be an admin. With `sable.homebrewAdmin = true;` in `/etc/nix-darwin/local.nix`, a hidden IT admin,
+`sableadmin`, owns and runs Homebrew instead (`homebrew.user` and `nix-homebrew.user` in
+`module/darwin/default.nix`). `sable` stays `system.primaryUser`, which needs no admin rights, so the dock,
+Finder and system settings still apply to it. The setting is off by default: turn it on for trial2 first,
+and for the other trial Macs only after every check below passes there.
+
+What activation does when it's on:
+
+- **Before changing anything** it checks that `sableadmin` exists, has a UID below 500 (hidden), is in
+  `admin` and has a home folder. If not, it stops with `error: sable.homebrewAdmin is on, but ...` and
+  nothing is changed. Without this check, nix-homebrew's own setup (`id -u`, `dscl`) fails part way through
+- **Ownership:** it gives every file under `/opt/homebrew` not owned by `sableadmin` to `sableadmin`
+  (links themselves, never their targets). nix-homebrew's `autoMigrate = true` does not do this: it acts
+  only on a Homebrew that nix-homebrew doesn't manage yet (it deletes that Homebrew's own repository and
+  keeps the installed packages), and a prefix that has `/opt/homebrew/.managed_by_nix_darwin` keeps its
+  owner. It chowns only `Library` and the folders it creates. After the first run this step finds nothing
+- Apps already in `/Applications` keep their owner (`sable`), so their own updaters keep working. Casks
+  installed after the switch belong to `sableadmin`
+- When the configuration about to be built has the option on and `sableadmin` is an admin, the Iru
+  bootstrap and update add `sableadmin` to their temporary passwordless sudo rule, removed when the run
+  ends, because pkg casks (`zoom`, `1password-cli`) and zap cleanup call `sudo` as the Homebrew user
+- `sable-doctor` checks `sableadmin` when the running system has `/etc/sable-homebrew-admin` (the option writes it)
+
+Once `sable` is a standard user it can't run `sudo`. Iru updates still work. To rebuild by hand, log in as
+`sableadmin` (or `su sableadmin` in Terminal) and run
+`cd /tmp && sudo /run/current-system/sw/bin/darwin-rebuild switch --flake path:/etc/nix-darwin#aarch64-darwin`.
+Known gap: every Iru bootstrap or update run still gives `sable` passwordless sudo while it runs.
+
+**Test plan on trial2** (as `sable`, still an admin, until step 6):
+
+1. Before Iru creates `sableadmin`: add `sable.homebrewAdmin = true;` inside the braces of
+   `/etc/nix-darwin/local.nix` and run `cd /etc/nix-darwin && nix run path:.#build-switch`. It must stop with
+   `the user sableadmin does not exist`, and `stat -f %Su /opt/homebrew` must be unchanged
+2. In Iru, create the hidden admin `sableadmin` (UID below 500, admin, home folder; its password goes in
+   1Password, never in a doc). Check: `dscl . -read /Users/sableadmin UniqueID NFSHomeDirectory` and
+   `dseditgroup -o checkmember -m sableadmin admin`
+3. Run build-switch again. It prints `handing /opt/homebrew to sableadmin...` and ends with `switched`.
+   If a pkg cask (`zoom`, `1password-cli`) or zap cleanup needs sudo, macOS asks for **`sableadmin`'s**
+   password, not `sable`'s: have it ready. If the run stops after the hand-off line, rerun build-switch (the
+   hand-off and `brew bundle` pick up where they stopped) or roll back (below).
+   `find /opt/homebrew ! -user sableadmin | head` prints nothing. Run it once more: no hand-off line this time
+4. `sable-doctor` passes `sableadmin exists`, `sableadmin is hidden`, `sableadmin is an admin` and `sableadmin owns /opt/homebrew`, and
+   warns that `sable` is still an admin
+5. Note the owner of each self-updating app: `stat -f %Su /Applications/{Cursor,"Google Chrome",Claude,ChatGPT,zoom.us}.app`
+6. Demote `sable` to a standard user in Iru. Log out and back in as `sable`
+7. Self-updating casks, as `sable`: Cursor > **Check for Updates** and Chrome > `chrome://settings/help` must
+   update (or say up to date) without asking for an admin password; same for Claude, ChatGPT and Zoom. An
+   app owned by `sableadmin` that asks for an admin password fails this step: write down which, fix it with
+   `sudo chown -R sable "/Applications/<App>.app"` as `sableadmin`, and report it
+8. `brew install hello` as `sable` must fail (not writable); `sable-doctor` has no new FAIL and no admin warning
+9. Rebuild by hand as `sableadmin` (command above), then let the next Iru update run (after a fleet release)
+   and check its bootstrap item passes
+
+**Rollback** (the generation rollback, `darwin-rebuild --rollback`, does not undo the ownership change):
+
+1. Make `sable` an admin again in Iru (or, as `sableadmin`: `sudo dseditgroup -o edit -a sable -t user admin`)
+2. Remove the `sable.homebrewAdmin` line from `/etc/nix-darwin/local.nix`
+3. Give Homebrew back: `sudo find /opt/homebrew ! -user sable -exec chown -h sable {} +`
+4. As `sable`, run `cd /etc/nix-darwin && nix run path:.#build-switch`; `sable-doctor` no longer shows the
+   `sableadmin` lines. Delete `sableadmin` in Iru only after this passes
