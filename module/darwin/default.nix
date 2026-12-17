@@ -124,8 +124,8 @@ in
       fi
     '';
     # nix-homebrew chowns only what it creates: autoMigrate acts on a non-nix Homebrew, and an already
-    # nix-managed prefix keeps its owner. Hand over what ${user} still owns before `brew bundle` runs as
-    # ${brewAdmin}. -h: never follow a link (Library/Homebrew points into the nix store).
+    # nix-managed prefix keeps its owner. Hand over everything ${brewAdmin} doesn't own yet before `brew bundle`
+    # runs as it. -h: never follow a link (Library/Homebrew points into the nix store).
     activationScripts.extraActivation.text = lib.mkIf config.sable.homebrewAdmin ''
       if [ -d ${brewPrefix} ]; then
         # A bare assignment, so a failed scan stops activation instead of reading as "nothing to hand over".
