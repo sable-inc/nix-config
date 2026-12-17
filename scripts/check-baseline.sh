@@ -281,7 +281,8 @@ guard 400 1 $t/missing "has no home directory"
 guard 400 1 $t ""
 must grep -qF "sable.homebrewAdmin is on, but" docs/new-mac-runbook.md
 # hand-off: chowns every file not owned by the admin, links themselves (-h), never the link target
-me=$(id -un); other=$(awk -F: -v me="$me" "\$1!=me && \$1!=\"\"{print \$1; exit}" /etc/passwd)
+me=$(id -un); other=$(awk -F: -v me="$me" "\$1!=me && \$1~/^[A-Za-z_][A-Za-z0-9_.-]*\$/ && \$3~/^-?[0-9]+\$/{print \$1; exit}" /etc/passwd)
+[ -n "$other" ] || { echo "no second account in /etc/passwd for the hand-off test" >&2; exit 1; }
 mkdir -p $t/prefix/Library; : >$t/prefix/brew; : >$t/outside; ln -s $t/outside $t/prefix/Library/Homebrew
 handoff() { block activationScripts.extraActivation.text | sed "s#\${brewPrefix}#$2#g; s#\${brewAdmin}#$1#g; s#/usr/sbin/chown #$t/chown #" >$t/handoff.sh; rm -f $t/chown.log; bash -e $t/handoff.sh 2>/dev/null; }
 handoff "$me" $t/prefix; [ ! -e $t/chown.log ] || { echo "chowned a prefix the admin already owns" >&2; exit 1; }
