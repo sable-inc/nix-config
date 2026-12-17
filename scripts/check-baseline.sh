@@ -313,7 +313,7 @@ doc "$on" 400 sableadmin 1 | grep -q "^WARN sable is still an admin"
 # the option on and sableadmin is an admin, added before build-switch
 b=target/aarch64-darwin/bootstrap
 must grep -q "printf .%s ALL=(ALL) NOTAFTER=%s NOPASSWD: ALL.n. sableadmin \"\$sudo_expires_at\" >> \"\$sudoers_file\"" $b
-must grep -qF "eval path:.#darwinConfigurations.aarch64-darwin.config.sable.homebrewAdmin)\" ||" $b
+must grep -qF "eval path:.#darwinConfigurations.aarch64-darwin.config.sable --apply $q""s: s.homebrewAdmin or false$q)\" ||" $b
 must grep -qF "die \"could not evaluate sable.homebrewAdmin" $b
 must grep -qF "if [ \"\$brew_admin\" = true ] && id sableadmin >/dev/null 2>&1 && dseditgroup -o checkmember -m sableadmin admin" $b
 [ "$(grep -n "sableadmin \"\$sudo_expires_at\"" $b | cut -d: -f1)" -lt "$(grep -n "^log \"build-switch: running" $b | cut -d: -f1)" ]

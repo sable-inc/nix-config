@@ -269,7 +269,8 @@ if [ "$update" = 1 ] && [ "$(cat "$built_file" 2>/dev/null)" = "$head" ]; then
 fi
 # With sable.homebrewAdmin (read from the configuration about to be built), brew bundle runs as sableadmin,
 # and pkg casks and zap call sudo as it, with no TTY here. Same expiry and removal as the rule above.
-brew_admin="$(as_user nix --extra-experimental-features 'nix-command flakes' eval path:.#darwinConfigurations.aarch64-darwin.config.sable.homebrewAdmin)" ||
+# "or false": a release from before the option (a fleet rollback, an old --ref) still builds.
+brew_admin="$(as_user nix --extra-experimental-features 'nix-command flakes' eval path:.#darwinConfigurations.aarch64-darwin.config.sable --apply 's: s.homebrewAdmin or false')" ||
   die "could not evaluate sable.homebrewAdmin in /etc/nix-darwin (error above); build-switch would fail the same way"
 if [ "$brew_admin" = true ] && id sableadmin >/dev/null 2>&1 && dseditgroup -o checkmember -m sableadmin admin >/dev/null 2>&1; then
   printf '%s ALL=(ALL) NOTAFTER=%s NOPASSWD: ALL\n' sableadmin "$sudo_expires_at" >> "$sudoers_file"
