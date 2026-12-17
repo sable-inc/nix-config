@@ -290,25 +290,26 @@ must grep -q "^-h $other " $t/chown.log
 must grep -q " $t/prefix/Library/Homebrew" $t/chown.log
 must grep -q " $t/prefix/brew" $t/chown.log
 mustnot grep -q "$t/outside" $t/chown.log
-# doctor: only with the opt-in line in local.nix
+# doctor: only when the running system has the marker the option writes
+must grep -q "etc.\"sable-homebrew-admin\" = lib.mkIf config.sable.homebrewAdmin" $f
+must grep -q "/etc/sable-homebrew-admin" module/darwin/bin/sable-doctor
 sed -n "/# >>> homebrew-admin/,/# <<< homebrew-admin/p" module/darwin/bin/sable-doctor >$t/doc.sh
-doc() { # doc <local.nix line> <uid> <prefix owner> <sable is admin 0/1>
-  printf "%s\n" "{ ... }:" "{" "  sable.profile = \"trial\";" "$1" "}" >$t/local.nix
-  STUB_UID=$2 STUB_OWNER=$3 STUB_SADMIN=$4 bash -c "ok() { echo \"PASS \$1\"; }; bad() { echo \"FAIL \$1\"; }; note() { echo \"WARN \$1\"; }; id() { [ -n \"\$STUB_UID\" ] && echo \"\$STUB_UID\"; }; stat() { echo \"\$STUB_OWNER\"; }; dseditgroup() { [ \"\$STUB_SADMIN\" = 1 ]; }; profile_file=$t/local.nix; . $t/doc.sh"
+: >$t/marker
+doc() { # doc <marker path> <uid> <prefix owner> <sable is admin 0/1>
+  SABLE_HOMEBREW_ADMIN_MARKER=$1 STUB_UID=$2 STUB_OWNER=$3 STUB_SADMIN=$4 bash -c "ok() { echo \"PASS \$1\"; }; bad() { echo \"FAIL \$1\"; }; note() { echo \"WARN \$1\"; }; id() { [ -n \"\$STUB_UID\" ] && echo \"\$STUB_UID\"; }; stat() { echo \"\$STUB_OWNER\"; }; dseditgroup() { [ \"\$STUB_SADMIN\" = 1 ]; }; . $t/doc.sh"
 }
-[ -z "$(doc "" 400 sableadmin 0)" ] || { echo "doctor checked sableadmin without the opt-in" >&2; exit 1; }
-[ -z "$(doc "  # sable.homebrewAdmin = true;" 400 sableadmin 0)" ] || { echo "doctor read a commented-out opt-in" >&2; exit 1; }
-on="  sable.homebrewAdmin = true;"
+[ -z "$(doc $t/no-marker 400 sableadmin 0)" ] || { echo "doctor checked sableadmin without the option" >&2; exit 1; }
+on=$t/marker
 out=$(doc "$on" 400 sableadmin 0)
 [ "$(printf "%s\n" "$out" | grep -c "^PASS")" = 3 ] && ! printf "%s\n" "$out" | grep -q "^FAIL\|^WARN" || { echo "healthy admin: $out" >&2; exit 1; }
 doc "$on" "" sable 0 | grep -q "^FAIL sableadmin exists"
 doc "$on" 600 sableadmin 0 | grep -q "^FAIL sableadmin is hidden"
 doc "$on" 400 sable 0 | grep -q "^FAIL sableadmin owns /opt/homebrew"
 doc "$on" 400 sableadmin 1 | grep -q "^WARN sable is still an admin"
-# Iru bootstrap: passwordless sudo for sableadmin too during the run, only when local.nix opts in
+# Iru bootstrap: passwordless sudo for sableadmin too during the run, only when it exists and is an admin
 b=target/aarch64-darwin/bootstrap
 must grep -q "printf .%s ALL=(ALL) NOTAFTER=%s NOPASSWD: ALL.n. sableadmin \"\$sudo_expires_at\" >> \"\$sudoers_file\"" $b
-must grep -qF "sable\\.homebrewAdmin *= *true;" $b
+must grep -qF "if id sableadmin >/dev/null 2>&1 && dseditgroup -o checkmember -m sableadmin admin" $b
 grep -qF "Part J. Homebrew admin" docs/new-mac-runbook.md && grep -q "autoMigrate" docs/new-mac-runbook.md && grep -q "^\*\*Rollback\*\*" docs/new-mac-runbook.md
 '
 need "release installers: arch map, sha256 verified, bad checksum keeps the old install" bash -c '

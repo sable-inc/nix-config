@@ -328,8 +328,10 @@ What activation does when it's on:
   owner. It chowns only `Library` and the folders it creates. After the first run this step finds nothing
 - Apps already in `/Applications` keep their owner (`sable`), so their own updaters keep working. Casks
   installed after the switch belong to `sableadmin`
-- The Iru bootstrap and update add `sableadmin` to their temporary passwordless sudo rule (removed when the
-  run ends), because pkg casks (`zoom`, `1password-cli`) and zap cleanup call `sudo` as the Homebrew user
+- The Iru bootstrap and update add `sableadmin` (when it exists and is an admin) to their temporary
+  passwordless sudo rule, removed when the run ends, because pkg casks (`zoom`, `1password-cli`) and zap
+  cleanup call `sudo` as the Homebrew user
+- `sable-doctor` checks `sableadmin` when the running system has `/etc/sable-homebrew-admin` (the option writes it)
 
 Once `sable` is a standard user it can't run `sudo`. Iru updates still work. To rebuild by hand, log in as
 `sableadmin` (or `su sableadmin` in Terminal) and run

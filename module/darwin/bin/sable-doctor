@@ -143,10 +143,10 @@ check "user is sable" "recreate the admin account with short name 'sable'" test 
 check "nix-darwin switched" "cd /etc/nix-darwin && nix run path:.#build-switch" test -L /run/current-system
 check "Homebrew" "rerun build-switch" brew --version
 # >>> homebrew-admin
-# With sable.homebrewAdmin in local.nix (default.nix), the hidden admin sableadmin owns and runs Homebrew,
-# so sable can be a standard user. Iru creates sableadmin. docs/new-mac-runbook.md, Part J.
+# With sable.homebrewAdmin (default.nix writes /etc/sable-homebrew-admin), the hidden admin sableadmin owns and
+# runs Homebrew, so sable can be a standard user. Iru creates sableadmin. docs/new-mac-runbook.md, Part J.
 brew_prefix=${SABLE_BREW_PREFIX:-/opt/homebrew}
-if grep -Eq '^[[:space:]]*sable\.homebrewAdmin *= *true;' "$profile_file" 2>/dev/null; then
+if [ -e "${SABLE_HOMEBREW_ADMIN_MARKER:-/etc/sable-homebrew-admin}" ]; then
   admin_uid=$(id -u sableadmin 2>/dev/null || true)
   if [ -z "$admin_uid" ]; then
     bad "sableadmin exists (Homebrew admin)" "create the hidden admin sableadmin in Iru, then rerun build-switch from an admin account"

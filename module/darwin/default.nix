@@ -35,6 +35,8 @@ in
     systemPackages = sharedSystemPackages ++ [
       pkgs.appcleaner
     ];
+    # sable-doctor checks the Homebrew admin when this is in the running system.
+    etc."sable-homebrew-admin" = lib.mkIf config.sable.homebrewAdmin { text = "${brewAdmin}\n"; };
   };
   homebrew = {
     enable = true;
