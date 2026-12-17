@@ -257,14 +257,15 @@ must grep -q "brewUser = if config.sable.homebrewAdmin then brewAdmin else user;
 [ "$(grep -c "^    user = brewUser;" $f)" = 2 ] || { echo "homebrew.user and nix-homebrew.user must both be brewUser" >&2; exit 1; }
 must grep -q "^    primaryUser = user;" $f
 mustnot grep -q "inherit user;" $f
-block() { sed -n "/^    $1 = lib.mkIf config.sable.homebrewAdmin/,/^    \x27\x27;/p" $f | sed "1d;\$d"; }
+q=$(printf "\047") # a literal apostrophe: BSD sed has no \x27
+block() { sed -n "/^    $1 = lib.mkIf config.sable.homebrewAdmin/,/^    $q$q;/p" $f | sed "1d;\$d"; }
 # activation guard: the real text, with the system tools replaced by stubs
 printf "#!/bin/sh\n[ -n \"\$STUB_UID\" ] && echo \"\$STUB_UID\"\n" >$t/id
 printf "#!/bin/sh\n[ \"\$STUB_ADMIN\" = 1 ]\n" >$t/dseditgroup
 printf "#!/bin/sh\n[ -n \"\$STUB_HOME\" ] && echo \"NFSHomeDirectory: \$STUB_HOME\"\n" >$t/dscl
 printf "#!/bin/sh\necho \"\$*\" >>%s/chown.log\n" "$t" >$t/chown
 chmod +x $t/id $t/dseditgroup $t/dscl $t/chown
-block checks.text | sed "s#\${brewAdmin}#sableadmin#g; s#\x27\x27\\\${#\${#g; s#/usr/bin/id #$t/id #; s#/usr/sbin/dseditgroup #$t/dseditgroup #; s#/usr/bin/dscl #$t/dscl #" >$t/check.sh
+block checks.text | sed "s#\${brewAdmin}#sableadmin#g; s#$q$q\\\${#\${#g; s#/usr/bin/id #$t/id #; s#/usr/sbin/dseditgroup #$t/dseditgroup #; s#/usr/bin/dscl #$t/dscl #" >$t/check.sh
 must grep -q "exit 2" $t/check.sh
 guard() { # guard <uid> <in admin 0/1> <home> <expected message or empty for pass>
   rc=0; out=$(STUB_UID=$1 STUB_ADMIN=$2 STUB_HOME=$3 bash -e $t/check.sh 2>&1) || rc=$?
