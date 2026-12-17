@@ -127,9 +127,13 @@ in
     # nix-managed prefix keeps its owner. Hand over what ${user} still owns before `brew bundle` runs as
     # ${brewAdmin}. -h: never follow a link (Library/Homebrew points into the nix store).
     activationScripts.extraActivation.text = lib.mkIf config.sable.homebrewAdmin ''
-      if [ -d ${brewPrefix} ] && [ -n "$(/usr/bin/find ${brewPrefix} ! -user ${brewAdmin} -print -quit)" ]; then
-        echo >&2 "handing ${brewPrefix} to ${brewAdmin}..."
-        /usr/bin/find ${brewPrefix} ! -user ${brewAdmin} -exec /usr/sbin/chown -h ${brewAdmin} {} +
+      if [ -d ${brewPrefix} ]; then
+        # A bare assignment, so a failed scan stops activation instead of reading as "nothing to hand over".
+        brewNotOwned=$(/usr/bin/find ${brewPrefix} ! -user ${brewAdmin} -print -quit)
+        if [ -n "$brewNotOwned" ]; then
+          echo >&2 "handing ${brewPrefix} to ${brewAdmin}..."
+          /usr/bin/find ${brewPrefix} ! -user ${brewAdmin} -exec /usr/sbin/chown -h ${brewAdmin} {} +
+        fi
       fi
     '';
     # <<< homebrew-admin
