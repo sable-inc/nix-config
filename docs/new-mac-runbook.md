@@ -347,6 +347,9 @@ Known gap: every Iru bootstrap or update run still gives `sable` passwordless su
    1Password, never in a doc). Check: `dscl . -read /Users/sableadmin UniqueID NFSHomeDirectory` and
    `dseditgroup -o checkmember -m sableadmin admin`
 3. Run build-switch again. It prints `handing /opt/homebrew to sableadmin...` and ends with `switched`.
+   If a pkg cask (`zoom`, `1password-cli`) or zap cleanup needs sudo, macOS asks for **`sableadmin`'s**
+   password, not `sable`'s: have it ready. If the run stops after the hand-off line, rerun build-switch (the
+   hand-off and `brew bundle` pick up where they stopped) or roll back (below).
    `find /opt/homebrew ! -user sableadmin | head` prints nothing. Run it once more: no hand-off line this time
 4. `sable-doctor` passes `sableadmin exists`, `sableadmin is hidden` and `sableadmin owns /opt/homebrew`, and
    warns that `sable` is still an admin
