@@ -86,7 +86,7 @@ grep -q "merge -q --ff-only" $f &&
 grep -q "is-ancestor" $f &&
 ! grep -Eq "reset --hard|checkout -q --detach" $f'
 need "self-updating apps: casks for Cursor/Claude/ChatGPT/Devin, Orca installs from latest release, no greedy or version pin" sh -c '
-grep -q "\"cursor\"" module/darwin/default.nix &&
+grep -q "\"grok-build-app\"" module/darwin/default.nix &&
 grep -q "\"claude\"" module/darwin/default.nix &&
 grep -q "\"chatgpt\"" module/darwin/default.nix &&
 grep -q "devin-desktop" module/darwin/default.nix &&
@@ -370,9 +370,12 @@ if sudo -n chown root "$f" 2>/dev/null; then
   if [ "$got" != no ]; then echo "a root-owned file must not load" >&2; exit 1; fi
 fi
 if ! grep -q "sable-env.sh" module/shared/home-manager.nix; then echo "home-manager does not load sable-env.sh" >&2; exit 1; fi'
-need "Cursor is a Homebrew cask, not a nix package, and the doctor checks it" sh -c '
-grep -q "\"cursor\"" module/darwin/default.nix && grep -q "\"cursor\"" module/darwin/packages.nix &&
-grep -q "/Applications/Cursor.app" module/darwin/bin/sable-doctor'
+need "Cursor is the Homebrew cask grok-build-app (Grok Build.app), not a nix package; the Dock pins it, the doctor checks it, the old cursor cask token is gone" sh -c '
+grep -q "\"grok-build-app\"" module/darwin/default.nix && grep -q "\"cursor\"" module/darwin/packages.nix &&
+! grep -q "^ *\"cursor\"" module/darwin/default.nix &&
+grep -q "/Applications/Grok Build.app" module/darwin/default.nix module/darwin/profile.nix &&
+! grep -q "/Applications/Cursor.app" module/darwin/default.nix module/darwin/profile.nix &&
+grep -q "/Applications/Grok Build.app" module/darwin/bin/sable-doctor'
 need "Orca is installed by activation" grep -q "TeamIdentifier=6CX3WHS9HZ" module/darwin/orca.nix
 need "sable-setup: agent sign-ins, Orca repair, DS-only stack, deployments default, CLI from a package-read token" sh -c '
 f=module/darwin/bin/sable-setup

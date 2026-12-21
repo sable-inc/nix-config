@@ -55,7 +55,7 @@ in
         "/Applications/Google Chrome.app"
         "/Applications/Nix Apps/Slack.app"
         "/Applications/Orca.app"
-        "/Applications/Cursor.app"
+        "/Applications/Grok Build.app"
         "/Applications/ChatGPT.app"
         "/Applications/Claude.app"
         "/System/Applications/Utilities/Terminal.app/"

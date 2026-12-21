@@ -12,3 +12,4 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
       - run: scripts/check-baseline.sh
+      - run: scripts/check-casks.sh
