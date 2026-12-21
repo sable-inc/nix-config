@@ -174,9 +174,15 @@ if [ "$profile" = trial ]; then
   for app in Figma Canva; do check "$app.app" "rerun build-switch" test -d "/Applications/$app.app"; done
 fi
 if [ -d "/Applications/Nix Apps/Slack.app" ] || [ -d "$HOME/Applications/Home Manager Apps/Slack.app" ]; then ok "Slack.app"; else bad "Slack.app" "rerun build-switch"; fi
-# Cursor is a Homebrew cask in /Applications so its own updater works (not a read-only nix copy).
-check "Cursor.app (user-owned, self-updating)" "rerun build-switch" test -d /Applications/Cursor.app
-if [ -d "$HOME/Applications/Home Manager Apps/Cursor.app" ] || [ -d "/Applications/Nix Apps/Cursor.app" ]; then bad "Cursor is also a nix store copy" "rerun build-switch to remove it"; fi
+# Cursor is a Homebrew cask in /Applications so its own updater works (not a read-only nix copy). Homebrew renamed
+# the cask cursor to grok-build-app on Dec 1, 2026 and it installs Grok Build.app; a Mac bootstrapped before that
+# may still have Cursor.app, which keeps updating itself, so it passes with a note.
+if [ -d "/Applications/Grok Build.app" ]; then ok "Grok Build.app (Cursor; user-owned, self-updating)"
+elif [ -d /Applications/Cursor.app ]; then ok "Cursor.app (older install, self-updating)"; note "Cursor is Cursor.app here; the Dock expects Grok Build.app (run: brew install --cask grok-build-app)"
+else bad "Grok Build.app (Cursor; user-owned, self-updating)" "rerun build-switch"; fi
+for n in "Grok Build" Cursor; do
+  if [ -d "$HOME/Applications/Home Manager Apps/$n.app" ] || [ -d "/Applications/Nix Apps/$n.app" ]; then bad "$n is also a nix store copy" "rerun build-switch to remove it"; fi
+done
 
 echo "== CLIs"
 for c in git gh node uv doppler lk; do

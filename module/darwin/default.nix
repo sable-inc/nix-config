@@ -48,7 +48,9 @@ in
     casks = [
       "chatgpt" # Codex desktop is now part of the ChatGPT app.
       "claude"
-      "cursor" # not nix: a store copy is read-only, so Cursor could not update itself
+      # Cursor is now the cask "grok-build-app" (installs Grok Build.app; Homebrew renamed it from "cursor" on Dec 1, 2026).
+      # Not nix: a store copy is read-only, so it could not update itself.
+      "grok-build-app"
       "google-chrome"
       "ghostty"
       "orbstack"
@@ -147,7 +149,7 @@ in
           "/Applications/Nix Apps/Spotify.app"
           "/System/Applications/Utilities/Terminal.app/"
           "/Applications/Ghostty.app"
-          "/Applications/Cursor.app"
+          "/Applications/Grok Build.app"
           "${config.users.users.${user}.home}/Applications/Home Manager Apps/Visual Studio Code.app"
           "/Applications/Nix Apps/Slack.app"
           "/System/Applications/System Settings.app"

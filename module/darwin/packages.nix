@@ -12,7 +12,7 @@ let
     pkgs.tex-fmt
     pkgs.zig
   ];
-  # Cursor is a Homebrew cask on Macs (default.nix) so its own updater works; a store copy is read-only.
+  # Cursor (now Grok Build) is the Homebrew cask grok-build-app on Macs (default.nix) so its own updater works; a store copy is read-only.
   # Cursor (cask), pnpm and bun (native installers in sable-setup) update themselves; store copies can't.
   selfUpdating = [ "cursor" "pnpm" "bun" ];
   base = if profile == "trial" then pkgs.lib.subtractLists heavy shared else shared;
